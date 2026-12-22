@@ -1,0 +1,26 @@
+{
+  "name": "BAO CHINESE — HSK 1–6",
+  "short_name": "BAO",
+  "description": "BAO CHINESE (宝) — изучение китайского языка HSK 1–6 с премиум-подпиской.",
+  "lang": "ru",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#a52a22",
+  "background_color": "#a52a22",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/mascot/bao-welcome.webp",
+      "sizes": "128x128",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ],
+  "start_url": "/",
+  "scope": "/"
+}
