@@ -1,0 +1,12 @@
+# Runtime data and secrets — never commit
+storage/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db

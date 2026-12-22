@@ -1,0 +1,14 @@
+{
+  "name": "bao-chinese",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BAO CHINESE (宝) — изучение китайского HSK 1–6, Premium-подписка $6.50/мес и панель администратора.",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}
