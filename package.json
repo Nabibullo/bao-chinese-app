@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "BAO CHINESE (宝) — изучение китайского HSK 1–6, Premium-подписка $6.50/мес и панель администратора.",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "start": "node server.mjs",
     "dev": "node server.mjs"

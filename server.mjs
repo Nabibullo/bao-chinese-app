@@ -45,10 +45,16 @@ function detectImage(buffer) {
 }
 
 /* ---------- helpers ---------- */
+// decodeURIComponent throws on malformed input such as "%"; return null instead.
+function safeDecode(value) {
+  try { return decodeURIComponent(value); } catch { return null; }
+}
 function parseCookies(req) {
   const out = {};
   for (const part of String(req.headers.cookie || '').split(';')) {
-    const i = part.indexOf('='); if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    const i = part.indexOf('='); if (i <= 0) continue;
+    const value = safeDecode(part.slice(i + 1).trim());
+    if (value !== null) out[part.slice(0, i).trim()] = value;
   }
   return out;
 }
@@ -570,13 +576,15 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    if (!url.pathname.startsWith('/api/')) { serveStatic(req, res, decodeURIComponent(url.pathname)); return; }
+    const pathname = safeDecode(url.pathname);
+    if (pathname === null) { sendJson(res, 400, { error: 'BAD_REQUEST' }); return; }
+    if (!url.pathname.startsWith('/api/')) { serveStatic(req, res, pathname); return; }
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
     let match = null; let m;
     for (const r of routes) { if (r.method !== req.method) continue; m = r.regex.exec(url.pathname); if (m) { match = { r, m }; break; } }
     if (!match) { sendJson(res, 404, { error: 'NOT_FOUND' }); return; }
     const { r, m: matched } = match;
-    const params = {}; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(matched[i + 1]); });
+    const params = {}; r.keys.forEach((k, i) => { params[k] = safeDecode(matched[i + 1]); });
     const ctx = { req, res, params, query: Object.fromEntries(url.searchParams.entries()), ip: clientIp(req) };
     const raw = await readRawBody(req);
     if (r.rawBody) ctx.rawBody = raw;
