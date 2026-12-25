@@ -11,8 +11,8 @@ This document describes the security controls visible in the application code an
 - Premium lesson content is served through the authenticated backend. The static site generator is designed to emit locked placeholders for Premium lessons, not their vocabulary content.
 - State-changing HTTP requests with an `Origin` header are accepted only from the API's own origin or an exact origin in `CORS_ORIGINS`. Cross-site Fetch Metadata requests are rejected.
 - The server emits Content Security Policy, frame, MIME-sniffing, referrer and permissions headers. HSTS is emitted for requests marked HTTPS by the reverse proxy.
-- Rate limiting is in-process and therefore is not shared across multiple server instances. The limiter removes expired keys and bounds its map, but production multi-instance deployments should use a shared store such as Redis.
-- Client IP forwarding is ignored unless `BAO_TRUST_PROXY=true`. Enable it only behind a trusted proxy that controls forwarded headers.
+- Rate limiting is in-process and therefore is not shared across multiple server instances. The limiter removes expired keys and caps its map at 20,000 entries, but production multi-instance deployments should use a shared store such as Redis.
+- Client IP forwarding is ignored unless `BAO_TRUST_PROXY=true`. Enable it only behind a trusted proxy that overwrites forwarded headers.
 
 ## Required production configuration
 
