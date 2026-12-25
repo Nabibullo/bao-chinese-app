@@ -31,5 +31,7 @@ jobs:
           while IFS= read -r -d '' file; do
             node --check "$file"
           done < <(find . -path './node_modules' -prune -o \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -type f -print0)
+      - name: Run isolated API security tests
+        run: npm test
       - name: Audit production dependencies
         run: npm audit --omit=dev
