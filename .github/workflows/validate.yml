@@ -31,6 +31,8 @@ jobs:
           while IFS= read -r -d '' file; do
             node --check "$file"
           done < <(find . -path './node_modules' -prune -o \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -type f -print0)
+      - name: Correct static Premium copy before content checks
+        run: node scripts/patch-static-paywall-copy.mjs
       - name: Run isolated API security tests
         run: npm test
       - name: Audit production dependencies
