@@ -12,7 +12,8 @@
     "dev": "node server.mjs",
     "build:site": "node scripts/build-static.mjs",
     "smtp:test": "node scripts/test-smtp.mjs",
-    "owner:recover": "node scripts/owner-recovery.mjs"
+    "owner:recover": "node scripts/owner-recovery.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
