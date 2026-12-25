@@ -244,7 +244,7 @@ function paywall(lesson, key, titleRu) {
       <div class="gate-lock" aria-hidden="true">${ICON_LOCK}</div>
       <span class="badge gold">Premium</span>
       <h2>${esc(titleRu)} — урок открывается в Premium</h2>
-      <p class="soft mt-2">Первые ${SITE.premium.freeMaxLesson} уроков HSK 1 открыты бесплатно. Этот урок и ещё ${PREMIUM_LESSONS - 1} ${plural(PREMIUM_LESSONS - 1, 'урок', 'урока', 'уроков')} HSK 1–6 входят в Premium Membership.</p>
+      <p class="soft mt-2">Первые ${SITE.premium.freeMaxLesson} уроков HSK 1 открыты бесплатно. Этот урок и ещё ${plural(PREMIUM_LESSONS - 1, 'урок', 'урока', 'уроков')} HSK 1–6 входят в Premium Membership.</p>
       <ul class="gate-list">
         <li>Все ${lessons.length} уроков HSK 1–6</li>
         <li>Все тренажёры и упражнения</li>
