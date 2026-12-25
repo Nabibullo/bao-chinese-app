@@ -124,18 +124,24 @@ const buckets = new Map();
 let rateLimitCalls = 0;
 function rateLimit(key, max, windowMs) {
   const now = Date.now();
-  const entry = buckets.get(key);
+  let entry = buckets.get(key);
   if (!entry || now > entry.reset) {
-    buckets.set(key, { count: 1, reset: now + windowMs });
+    // Bound attacker-controlled key growth even during a burst of unique requests.
+    if (!entry && buckets.size >= 20000) {
+      const oldestKey = buckets.keys().next().value;
+      if (oldestKey !== undefined) buckets.delete(oldestKey);
+    }
+    entry = { count: 1, reset: now + windowMs };
+    buckets.set(key, entry);
   } else {
     entry.count += 1;
     if (entry.count > max) throw new HttpError(429, 'RATE_LIMITED');
   }
-  // Keep the in-memory limiter bounded and remove expired keys without a background timer.
+  // Remove expired entries periodically; the map remains capped above.
   rateLimitCalls += 1;
-  if (rateLimitCalls % 256 === 0 || buckets.size > 10000) {
+  if (rateLimitCalls % 256 === 0) {
     for (const [bucketKey, bucket] of buckets) {
-      if (now > bucket.reset || buckets.size > 20000) buckets.delete(bucketKey);
+      if (now > bucket.reset) buckets.delete(bucketKey);
     }
   }
 }
@@ -770,7 +776,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; media-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'");
   const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
-  if (forwardedProto === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (forwardedProto === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const corsOrigin = allowedCorsOrigin(req);
   if (corsOrigin) {
     res.setHeader('Access-Control-Allow-Origin', corsOrigin);
