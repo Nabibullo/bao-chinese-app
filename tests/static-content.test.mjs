@@ -20,7 +20,7 @@ test('all static lesson pages exist and Premium vocabulary is not published', ()
 
     if (isFree) {
       assert.match(html, /class="word-card"/, `${name} should contain free lesson vocabulary`);
-      assert.doesNotMatch(html, /class="premium-gate"/, `${name} should not be paywalled`);
+      assert.doesNotMatch(html, /class="[^"]*\\bpremium-gate\\b/, `${name} should not be paywalled`);
     } else {
       assert.match(html, /class="premium-gate"/, `${name} should contain a Premium gate`);
       assert.doesNotMatch(html, /class="word-card"/, `${name} must not publish Premium vocabulary`);
