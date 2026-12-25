@@ -14,11 +14,14 @@
     "smtp:test": "node scripts/test-smtp.mjs",
     "owner:recover": "node scripts/owner-recovery.mjs"
   },
-  "engines": {
-    "node": "24.x"
-  },
   "dependencies": {
     "exceljs": "^4.4.0",
-    "nodemailer": "^7.0.13"
+    "nodemailer": "^11.2.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    }
   }
 }
