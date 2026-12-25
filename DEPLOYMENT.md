@@ -39,6 +39,7 @@ Set these in Railway → Service → Variables:
 | `CORS_ORIGINS` | Yes for GitHub Pages / Netlify | Comma-separated allowed frontend origins, e.g. `https://nabibullo.github.io,https://baochinese.netlify.app`. No trailing slash. Cookies become `SameSite=None; Secure` only for these origins. |
 | `BAO_SCHEDULER_MINUTES` | Optional | Default `15`. Subscription renewal scheduler interval. |
 | `PORT` | Railway sets it | The server binds to `0.0.0.0` and uses `PORT` automatically. |
+| `BAO_TRUST_PROXY` | Recommended on Railway / trusted reverse proxy | Set to `true` only when the reverse proxy is trusted and controls `X-Forwarded-For`. Otherwise leave unset (`false`). |
 | `BAO_ADMIN_PASSWORD` | Optional, first start only | Initial owner password when the database has no users. Leave unset in production after the owner exists. |
 
 Do not set Paddle/Alif keys as Railway variables: payment provider settings are configured in the admin panel and stored encrypted in the database. Do not add `BAO_PADDLE_API_BASE` in production.
@@ -83,6 +84,9 @@ BAO_PUBLIC_URL="https://YOUR-RAILWAY-DOMAIN" npm run build:site
 
 Behind Railway's HTTPS proxy:
 
+- Set `BAO_TRUST_PROXY=true` only when Railway is the trusted reverse proxy in front of the app and its forwarded client-IP header cannot be supplied directly by an untrusted client. The app ignores `X-Forwarded-For` by default.
+- State-changing requests with an `Origin` header are accepted only from the API's own origin or an exact origin in `CORS_ORIGINS`; cross-site Fetch Metadata requests are rejected.
+- The server adds a restrictive Content Security Policy and standard browser security headers. HSTS is emitted on requests marked HTTPS by the reverse proxy.
 - Session cookies get `Secure` when `x-forwarded-proto: https`.
 - Cross-origin docs requests use `SameSite=None; Secure` with credentials only for origins in `CORS_ORIGINS`.
 - `BAO_PUBLIC_URL` must be `https://...` so reset links, API calls and Paddle return URLs use HTTPS.
