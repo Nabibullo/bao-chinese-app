@@ -82,7 +82,16 @@ function sessionToken(req) {
   if (auth && auth.startsWith('Bearer ')) return auth.slice(7).trim();
   return parseCookies(req)[COOKIE] || null;
 }
-function clientIp(req) { return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); }
+// Only trust X-Forwarded-For when the deployment explicitly confirms that requests
+// arrive through a trusted reverse proxy which overwrites/appends this header.
+const TRUST_PROXY = process.env.BAO_TRUST_PROXY === 'true';
+function clientIp(req) {
+  if (TRUST_PROXY) {
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map((v) => v.trim()).filter(Boolean);
+    if (forwarded.length) return forwarded[0].slice(0, 128);
+  }
+  return String(req.socket.remoteAddress || 'unknown').slice(0, 128);
+}
 function originOf(req) {
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
   return `${proto}://${req.headers.host || `localhost:${PORT}`}`;
@@ -112,11 +121,23 @@ function sendJson(res, status, data) {
 function sendRaw(res, status, body, headers = {}) { res.writeHead(status, { 'Cache-Control': 'no-store', ...headers }); res.end(body); }
 
 const buckets = new Map();
+let rateLimitCalls = 0;
 function rateLimit(key, max, windowMs) {
-  const now = Date.now(); const entry = buckets.get(key);
-  if (!entry || now > entry.reset) { buckets.set(key, { count: 1, reset: now + windowMs }); return; }
-  entry.count += 1;
-  if (entry.count > max) throw new HttpError(429, 'RATE_LIMITED');
+  const now = Date.now();
+  const entry = buckets.get(key);
+  if (!entry || now > entry.reset) {
+    buckets.set(key, { count: 1, reset: now + windowMs });
+  } else {
+    entry.count += 1;
+    if (entry.count > max) throw new HttpError(429, 'RATE_LIMITED');
+  }
+  // Keep the in-memory limiter bounded and remove expired keys without a background timer.
+  rateLimitCalls += 1;
+  if (rateLimitCalls % 256 === 0 || buckets.size > 10000) {
+    for (const [bucketKey, bucket] of buckets) {
+      if (now > bucket.reset || buckets.size > 20000) buckets.delete(bucketKey);
+    }
+  }
 }
 
 function mePayload(user) {
@@ -725,11 +746,31 @@ function serveStatic(req, res, pathname) {
 }
 
 /* ---------- dispatcher ---------- */
+function enforceRequestOrigin(req) {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return;
+  const rawOrigin = String(req.headers.origin || '').trim();
+  if (rawOrigin) {
+    let requestOrigin;
+    try { requestOrigin = new URL(rawOrigin).origin; } catch { throw new HttpError(403, 'ORIGIN_NOT_ALLOWED'); }
+    if (requestOrigin !== originOf(req) && !CORS_ORIGINS.has(requestOrigin)) {
+      throw new HttpError(403, 'ORIGIN_NOT_ALLOWED');
+    }
+    return;
+  }
+  // Modern browsers send Fetch Metadata even when Origin is omitted in some contexts.
+  if (String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
+    throw new HttpError(403, 'CROSS_SITE_REQUEST_BLOCKED');
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; media-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'");
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  if (forwardedProto === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   const corsOrigin = allowedCorsOrigin(req);
   if (corsOrigin) {
     res.setHeader('Access-Control-Allow-Origin', corsOrigin);
@@ -737,6 +778,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Vary', 'Origin');
   }
   try {
+    if (req.method !== 'OPTIONS') enforceRequestOrigin(req);
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = safeDecode(url.pathname);
     if (pathname === null) { sendJson(res, 400, { error: 'BAD_REQUEST' }); return; }
