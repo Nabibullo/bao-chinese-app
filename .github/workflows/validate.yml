@@ -1,0 +1,35 @@
+name: Validate application
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - prepublication/security-hardening
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check JavaScript and module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find . -path './node_modules' -prune -o \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -type f -print0)
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
