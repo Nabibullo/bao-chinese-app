@@ -1,0 +1,40 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Set backend API base from repository variable
+        if: ${{ vars.BAO_PUBLIC_URL != '' }}
+        env:
+          BAO_PUBLIC_URL: ${{ vars.BAO_PUBLIC_URL }}
+        run: |
+          node -e "const fs=require('fs');const p='docs/assets/site-config.js';const url=String(process.env.BAO_PUBLIC_URL||'').replace(/\\/+$/,'');if(!/^https:\\/\\//.test(url)){console.error('BAO_PUBLIC_URL must start with https://');process.exit(1);}let s=fs.readFileSync(p,'utf8');const before=s;s=s.replace('\"apiBase\":\"\"','\"apiBase\":\"'+url+'\"');if(s===before)throw new Error('apiBase placeholder not found');fs.writeFileSync(p,s);console.log('apiBase configured for GitHub Pages');"
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

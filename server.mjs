@@ -12,7 +12,13 @@ import {
   adminStudents, adminStudentDetail, adminActivatePremium, adminDeactivatePremium, adminSetPremiumExpiry, adminExtendSubscription,
   createPaymentRequest, listPaymentRequestsForUser, getPaymentRequest, adminPaymentRequests, paymentRequestCounts, adminReviewPaymentRequest,
   adminGetLesson, adminCreateLesson, adminUpdateLesson, adminDeleteLesson, adminSetLessonWords, adminCreateVocabulary, adminDeleteVocabulary,
+  adminSetStudentStatus, adminGrantPremiumByEmail, adminGrantAction, adminGetGrants, adminReturnToFree,
+  adminLevels, adminSetLevelAccess, adminAnalytics, getOwnerTwoFactorState, startOwnerTwoFactorSetup, enableOwnerTwoFactor,
+  disableOwnerTwoFactor, createLoginChallenge, verifyLoginChallenge,
+  passwordResetRequestGate, createPasswordResetCode, verifyPasswordResetCode, completePasswordReset, isPasswordResetEligible,
+  RESET_CODE_TTL_MS, RESET_TOKEN_TTL_MS,
 } from './server/store.mjs';
+import { mailerConfigured, sendPasswordResetCode, mailErrorCode } from './server/mailer.mjs';
 import {
   startCheckout, verifyAndHandlePaddleWebhook, handleAlifCallback, cancelPremium, updatePaymentMethod,
   runRenewalScheduler, startScheduler, getRetryPolicy, providerRuntimeInfo, adminCancelSubscription,
@@ -22,6 +28,17 @@ import { readTable, canonicalVocabRows, payoutRows, centsFromDecimal, decimalFro
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const COOKIE = 'bao_session';
+// Comma-separated public frontend origins allowed to call the API with cookies (GitHub Pages / Netlify).
+const CORS_ORIGINS = new Set(String(process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean));
+function allowedCorsOrigin(req) {
+  const raw = String(req.headers.origin || '').trim();
+  if (!raw) return null;
+  try { const origin = new URL(raw).origin; return CORS_ORIGINS.has(origin) ? origin : null; } catch { return null; }
+}
+function isCrossSite(req) {
+  const origin = allowedCorsOrigin(req);
+  return Boolean(origin && origin !== originOf(req));
+}
 
 class HttpError extends Error {
   constructor(status, code, extra = {}) { super(code); this.status = status; this.code = code; this.extra = extra; }
@@ -30,9 +47,11 @@ const nowIso = () => new Date().toISOString();
 
 function adminError(code, message) {
   const status = {
-    STUDENT_NOT_FOUND: 404, SUBSCRIPTION_NOT_FOUND: 404, REQUEST_NOT_FOUND: 404, LESSON_NOT_FOUND: 404, WORD_NOT_FOUND: 404,
+    STUDENT_NOT_FOUND: 404, SUBSCRIPTION_NOT_FOUND: 404, REQUEST_NOT_FOUND: 404, LESSON_NOT_FOUND: 404, WORD_NOT_FOUND: 404, GRANT_NOT_FOUND: 404,
     NO_ACTIVE_SUBSCRIPTION: 400, ALREADY_REVIEWED: 409, INVALID_DATE: 400, INVALID_LEVEL: 400, INVALID_LESSON_NO: 400,
     LESSON_NUMBER_TAKEN: 409, OWNER_ACCOUNT: 400, PROVIDER_MANAGED: 400, UNKNOWN_WORD: 400, HANZI_PINYIN_REQUIRED: 400, BAD_ACTION: 400,
+    GRANT_NOT_ACTIVE: 400, GRANT_NOT_PAUSED: 400, NO_ACTIVE_GRANT: 400, INVALID_PLAN: 400, INVALID_STATUS: 400, INVALID_EMAIL: 400,
+    ALREADY_ENABLED: 409, NO_PENDING_SETUP: 400, INVALID_2FA_CODE: 400, NOT_ENABLED: 400, BAD_CURRENT_PASSWORD: 400,
   }[code] || 400;
   return new HttpError(status, code, message ? { message } : {});
 }
@@ -69,8 +88,11 @@ function originOf(req) {
   return `${proto}://${req.headers.host || `localhost:${PORT}`}`;
 }
 function setSessionCookie(req, res, token, maxAge) {
-  const secure = String(req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`);
+  // Cross-site frontends (GitHub Pages -> Railway API) need SameSite=None; Secure. Same-origin keeps Lax.
+  const crossSite = isCrossSite(req);
+  const https = String(req.headers['x-forwarded-proto'] || '').includes('https');
+  const secure = crossSite || https ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=${crossSite ? 'None' : 'Lax'}; Max-Age=${maxAge}${secure}`);
 }
 function clearSessionCookie(req, res) { setSessionCookie(req, res, '', 0); }
 async function readRawBody(req, limit = 30 * 1024 * 1024) {
@@ -115,7 +137,7 @@ function route(method, pattern, handler, opts = {}) {
   routes.push({ method, regex, keys, handler, ...opts });
 }
 
-route('GET', '/api/health', async () => ({ ok: true, database: 'sqlite', time: nowIso(), freeMode: isFreeMode(), providers: providerRuntimeInfo() }));
+route('GET', '/api/health', async () => ({ ok: true, database: 'sqlite', time: nowIso(), freeMode: isFreeMode(), providers: providerRuntimeInfo(), email: { configured: mailerConfigured() } }));
 
 /* --- auth --- */
 route('POST', '/api/auth/register', async (ctx) => {
@@ -137,9 +159,33 @@ route('POST', '/api/auth/login', async (ctx) => {
   const { email, password } = ctx.body || {};
   const row = findUserByEmail(String(email || ''));
   if (!row || !verifyPassword(String(password || ''), row.password_hash)) { audit(row?.id ?? null, 'auth.login_failed', 'user', row?.id ?? null, { email: String(email || '').slice(0, 80) }, ctx.ip); throw new HttpError(401, 'INVALID_CREDENTIALS'); }
+  if (row.status && row.status !== 'active') { audit(row.id, 'auth.login_blocked', 'user', row.id, null, ctx.ip); throw new HttpError(403, 'ACCOUNT_BLOCKED'); }
+  // The owner account can require a second factor (TOTP or backup code) after the password check.
+  if (isOwner(row) && getOwnerTwoFactorState().enabled) {
+    const challenge = createLoginChallenge(row.id);
+    return { twoFactorRequired: true, challengeToken: challenge.token, expiresAt: challenge.expiresAt };
+  }
   const sess = createSession(row.id);
   setSessionCookie(ctx.req, ctx.res, sess.token, sess.maxAge);
+  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(nowIso(), row.id);
   audit(row.id, 'auth.login', 'user', row.id, null, ctx.ip);
+  return mePayload(row);
+});
+
+route('POST', '/api/auth/2fa', async (ctx) => {
+  rateLimit(`2fa:${ctx.ip}`, 20, 10 * 60 * 1000);
+  const { challengeToken, code } = ctx.body || {};
+  const result = verifyLoginChallenge(String(challengeToken || ''), String(code || ''));
+  if (result.error === 'CHALLENGE_EXPIRED' || result.error === 'INVALID_2FA_CODE') { audit(null, 'auth.2fa_failed', 'user', null, { error: result.error }, ctx.ip); throw new HttpError(401, result.error, result.attemptsLeft !== undefined ? { attemptsLeft: result.attemptsLeft } : {}); }
+  if (result.error === 'CHALLENGE_LOCKED') throw new HttpError(429, 'CHALLENGE_LOCKED');
+  if (result.error === 'ACCOUNT_BLOCKED') throw new HttpError(403, 'ACCOUNT_BLOCKED');
+  if (result.error) throw new HttpError(401, result.error);
+  const row = getUserById(result.userId);
+  if (!isOwner(row) || (row.status && row.status !== 'active')) throw new HttpError(403, 'FORBIDDEN');
+  const sess = createSession(row.id);
+  setSessionCookie(ctx.req, ctx.res, sess.token, sess.maxAge);
+  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(nowIso(), row.id);
+  audit(row.id, 'auth.login_2fa', 'user', row.id, { method: result.method, backupCodesLeft: result.backupCodesLeft }, ctx.ip);
   return mePayload(row);
 });
 
@@ -148,6 +194,58 @@ route('POST', '/api/auth/logout', async (ctx) => {
   if (token) deleteSession(token);
   clearSessionCookie(ctx.req, ctx.res);
   return { ok: true };
+});
+
+/* --- password reset (email one-time code) --- */
+const RESET_GENERIC = {
+  ok: true,
+  message: 'If this email is registered, a verification code has been sent. It expires in 10 minutes.',
+  expiresIn: RESET_CODE_TTL_MS / 1000,
+  resendAfter: 60,
+};
+route('POST', '/api/auth/password-reset/request', async (ctx) => {
+  const cleanEmail = String(ctx.body?.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) || cleanEmail.length > 254) throw new HttpError(400, 'INVALID_EMAIL');
+  // The same persistent throttle is used for known, unknown, blocked and owner emails.
+  const gate = passwordResetRequestGate(cleanEmail, ctx.ip);
+  if (!gate.ok) throw new HttpError(429, 'RATE_LIMITED', { retryAfter: gate.retryAfter });
+  const user = findUserByEmail(cleanEmail);
+  if (isOwner(user)) {
+    // The owner has a separate recovery process on the server (npm run owner:recover). Never email a web reset code for it.
+    audit(user.id, 'auth.password_reset_owner_blocked', 'user', user.id, { email: cleanEmail }, ctx.ip);
+    return RESET_GENERIC;
+  }
+  if (!isPasswordResetEligible(user)) return RESET_GENERIC;
+  const created = createPasswordResetCode(user.id, { ip: ctx.ip });
+  if (created.error) return RESET_GENERIC;
+  audit(user.id, 'auth.password_reset_requested', 'user', user.id, { email: cleanEmail, expiresAt: created.expiresAt }, ctx.ip);
+  // Send asynchronously so response timing does not reveal whether the email exists.
+  sendPasswordResetCode(cleanEmail, created.code).catch((error) => {
+    console.error('[bao] password reset email failed:', mailErrorCode(error));
+    audit(user.id, 'auth.password_reset_mail_failed', 'user', user.id, { error: mailErrorCode(error) }, ctx.ip);
+  });
+  return RESET_GENERIC;
+});
+route('POST', '/api/auth/password-reset/verify', async (ctx) => {
+  rateLimit(`reset-verify:${ctx.ip}`, 40, 15 * 60 * 1000);
+  const cleanEmail = String(ctx.body?.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) || cleanEmail.length > 254) throw new HttpError(400, 'INVALID_EMAIL');
+  const result = verifyPasswordResetCode(cleanEmail, ctx.body?.code);
+  if (result.error) {
+    audit(null, 'auth.password_reset_failed', 'user', null, { email: cleanEmail.slice(0, 80) }, ctx.ip);
+    throw new HttpError(400, result.error);
+  }
+  audit(result.userId, 'auth.password_reset_verified', 'user', result.userId, { email: cleanEmail }, ctx.ip);
+  return { ok: true, resetToken: result.resetToken, expiresAt: result.expiresAt, expiresIn: result.ttlSeconds };
+});
+route('POST', '/api/auth/password-reset/confirm', async (ctx) => {
+  const result = completePasswordReset(String(ctx.body?.resetToken || ''), String(ctx.body?.password || ''), { ip: ctx.ip });
+  if (result.error === 'INVALID_RESET_TOKEN') throw new HttpError(400, 'INVALID_RESET_TOKEN');
+  if (result.error === 'WEAK_PASSWORD') throw new HttpError(400, 'WEAK_PASSWORD');
+  if (result.error === 'PASSWORD_TOO_LONG') throw new HttpError(400, 'PASSWORD_TOO_LONG');
+  if (result.error) throw new HttpError(400, result.error);
+  clearSessionCookie(ctx.req, ctx.res);
+  return { ok: true, message: 'Password changed. Please log in with your new password.' };
 });
 
 route('GET', '/api/me', async (ctx) => mePayload(ctx.user), { auth: true });
@@ -280,7 +378,65 @@ route('GET', '/api/admin/overview', async () => ({ ...adminOverview(), vocabular
 route('GET', '/api/admin/payments', async (ctx) => ({ payments: adminPayments({ status: ctx.query.status || '', limit: ctx.query.limit || 200 }) }), admin);
 route('GET', '/api/admin/subscriptions', async () => ({ subscriptions: adminSubscriptions() }), admin);
 route('GET', '/api/admin/users', async () => ({ users: adminUsers() }), admin);
-route('GET', '/api/admin/students', async (ctx) => adminStudents({ search: ctx.query.search || '' }), admin);
+route('GET', '/api/admin/students', async (ctx) => adminStudents({ search: ctx.query.search || '', filter: ctx.query.filter || 'all' }), admin);
+route('POST', '/api/admin/students/:id/status', async (ctx) => {
+  const result = adminSetStudentStatus(Number(ctx.params.id), ctx.body?.status, { actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
+}, admin);
+route('POST', '/api/admin/students/:id/return-to-free', async (ctx) => {
+  const id = Number(ctx.params.id);
+  const user = getUserById(id);
+  if (!user) throw adminError('STUDENT_NOT_FOUND');
+  if (isOwner(user)) throw adminError('OWNER_ACCOUNT');
+  // Provider-managed subscriptions are canceled through the provider first; then local rows and manual grants are closed.
+  const activePaddle = db.prepare("SELECT * FROM subscriptions WHERE user_id = ? AND provider = 'paddle' AND status IN ('active','trialing','past_due','pending')").all(id);
+  for (const s of activePaddle) {
+    const r = await adminCancelSubscription(s.id, { immediate: true, actorId: ctx.user.id, ip: ctx.ip });
+    if (r.error) throw adminError(r.error, r.message);
+  }
+  const result = adminReturnToFree(id, { actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return { ok: true, ...result };
+}, admin);
+route('GET', '/api/admin/grants', async (ctx) => adminGetGrants({ status: ctx.query.status || '', search: ctx.query.search || '' }), admin);
+route('POST', '/api/admin/grants', async (ctx) => {
+  const b = ctx.body || {};
+  const result = adminGrantPremiumByEmail({ email: b.email, plan: b.plan || 'Premium', days: b.days ?? 30, expiresAt: b.expiresAt || null, note: b.note || '', actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return [201, { ok: true, ...result }];
+}, admin);
+route('POST', '/api/admin/grants/:id/action', async (ctx) => {
+  const b = ctx.body || {};
+  const result = adminGrantAction(Number(ctx.params.id), { action: String(b.action || ''), days: b.days ?? 30, expiresAt: b.expiresAt || null, actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return { ok: true, ...result };
+}, admin);
+route('GET', '/api/admin/levels', async (ctx) => adminLevels({ curriculum: ctx.query.curriculum || '3.0' }), admin);
+route('PUT', '/api/admin/levels/:level/access', async (ctx) => {
+  const b = ctx.body || {};
+  const result = adminSetLevelAccess(Number(ctx.params.level), { curriculum: b.curriculum || '3.0', isPremium: b.isPremium, isPublished: b.isPublished }, { actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
+}, admin);
+route('GET', '/api/admin/analytics', async (ctx) => adminAnalytics({ curriculum: ctx.query.curriculum || '3.0' }), admin);
+route('GET', '/api/admin/security/2fa', async () => getOwnerTwoFactorState(), admin);
+route('POST', '/api/admin/security/2fa/setup', async (ctx) => {
+  const result = startOwnerTwoFactorSetup({ actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
+}, admin);
+route('POST', '/api/admin/security/2fa/enable', async (ctx) => {
+  const result = enableOwnerTwoFactor(String(ctx.body?.code || ''), { actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
+}, admin);
+route('POST', '/api/admin/security/2fa/disable', async (ctx) => {
+  const b = ctx.body || {};
+  const result = disableOwnerTwoFactor({ password: b.password, code: b.code }, { actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
+}, admin);
 route('GET', '/api/admin/students/:id', async (ctx) => {
   const detail = adminStudentDetail(Number(ctx.params.id));
   if (!detail) throw adminError('STUDENT_NOT_FOUND');
@@ -574,12 +730,25 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  const corsOrigin = allowedCorsOrigin(req);
+  if (corsOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+  }
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = safeDecode(url.pathname);
     if (pathname === null) { sendJson(res, 400, { error: 'BAD_REQUEST' }); return; }
     if (!url.pathname.startsWith('/api/')) { serveStatic(req, res, pathname); return; }
-    if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+    if (req.method === 'OPTIONS') {
+      if (corsOrigin) {
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        res.setHeader('Access-Control-Max-Age', '600');
+      }
+      res.writeHead(204); res.end(); return;
+    }
     let match = null; let m;
     for (const r of routes) { if (r.method !== req.method) continue; m = r.regex.exec(url.pathname); if (m) { match = { r, m }; break; } }
     if (!match) { sendJson(res, 404, { error: 'NOT_FOUND' }); return; }

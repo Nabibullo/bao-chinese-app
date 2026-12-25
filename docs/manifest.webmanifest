@@ -1,0 +1,19 @@
+{
+  "name": "BAO CHINESE — HSK 1–6",
+  "short_name": "BAO",
+  "description": "Уроки китайского языка HSK 1–6 с переводом, примерами и тренажёром.",
+  "lang": "ru",
+  "display": "standalone",
+  "theme_color": "#6C151E",
+  "background_color": "#fbf4ea",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "start_url": "./index.html",
+  "scope": "./"
+}

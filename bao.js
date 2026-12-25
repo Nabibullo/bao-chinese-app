@@ -4,7 +4,7 @@ const toastRoot = document.getElementById('toast-root');
 
 const state = {
   me: null, lang: localStorage.getItem('bao_lang') || 'tg',
-  authMode: 'login', authError: '', authBusy: false,
+  authMode: 'login', authError: '', authBusy: false, loginEmail: '', reset: null, resetTimer: null,
   lesson: null, curriculum: null,
   vocab: { level: '', search: '', page: 1, limit: 10, rows: [], total: 0, pages: 1, loading: false, error: null },
   options: null, checkoutMethod: null, checkoutConsent: false, checkoutBusy: false, checkoutError: '',
@@ -13,7 +13,10 @@ const state = {
   adminLessonFilter: { curriculum: '3.0', level: '1' },
   editWord: null, editWordDraft: null, importFile: null, importCurriculum: '3.0', importLevel: 1, importResult: null,
   payoutFile: null, payoutResult: null, providerBusy: false,
-  adminStudentSearch: '', adminStudentView: null, adminPremiumFor: null, adminExpiryDraft: {},
+  adminStudentSearch: '', adminStudentFilter: 'all', adminStudentView: null, adminPremiumFor: null, adminExpiryDraft: {},
+  adminSub: { lessons: 'lessons', payments: 'history', settings: 'providers' }, adminGrantStatus: '',
+  adminLevelsCurriculum: '3.0', adminAnalyticsCurriculum: '3.0', admin2fa: { setup: null, backupCodes: null, disableOpen: false },
+  twoFactor: null,
   adminRequestFilter: '', proofFile: null, proofRequests: [],
   newLessonOpen: false, lessonEdit: null, lessonWords: [], lessonWordsFor: null, lessonWordSearch: '', lessonWordResults: [],
   newWordOpen: false,
@@ -169,6 +172,24 @@ function errMsg(error) {
   const code = error?.code || '';
   const map = {
     INVALID_CREDENTIALS: L('Почта ё рамз нодуруст аст.', 'Неверная почта или пароль.'),
+    INVALID_RESET_CODE: L('Рамз нодуруст ё мӯҳлаташ тамом шудааст. Рамзро тафтиш кунед ё рамзи нав дархост кунед.', 'Неверный или просроченный код. Проверьте код или запросите новый.'),
+    INVALID_RESET_TOKEN: L('Вақти тағйири рамз тамом шуд. Аз нав рамз дархост кунед.', 'Время на смену пароля истекло. Запросите новый код.'),
+    PASSWORD_TOO_LONG: L('Рамз хеле дароз аст (ҳадди аксар 200 аломат).', 'Пароль слишком длинный (максимум 200 символов).'),
+    ACCOUNT_BLOCKED: L('Ин ҳисоб аз ҷониби соҳиб баста шудааст.', 'Этот аккаунт заблокирован владельцем.'),
+    INVALID_2FA_CODE: L('Рамзи 2FA нодуруст аст. Рамзи 6-рақама ё рамзи эҳтиётиро ворид кунед.', 'Неверный код 2FA. Введите 6-значный код или резервный код.'),
+    CHALLENGE_EXPIRED: L('Вақти тасдиқи 2FA тамом шуд. Аз нав ворид шавед.', 'Время подтверждения 2FA истекло. Войдите заново.'),
+    CHALLENGE_LOCKED: L('Хеле зиёд кӯшишҳо. Аз нав ворид шавед.', 'Слишком много попыток. Войдите заново.'),
+    STUDENT_NOT_FOUND: L('Донишҷӯ бо ин email ёфт нашуд.', 'Студент с таким email не найден.'),
+    GRANT_NOT_FOUND: L('Гранти Premium ёфт нашуд.', 'Ручной Premium не найден.'),
+    GRANT_NOT_ACTIVE: L('Гранти Premium фаъол нест.', 'Ручной Premium не активен.'),
+    GRANT_NOT_PAUSED: L('Гранти Premium боздошт нашудааст.', 'Ручной Premium не приостановлен.'),
+    NO_ACTIVE_GRANT: L('Донишҷӯ гранти дастии Premium надорад.', 'У студента нет активного ручного Premium.'),
+    INVALID_PLAN: L('Танҳо нақшаи Premium дастрас аст.', 'Доступен только план Premium.'),
+    INVALID_STATUS: L('Ҳолати нодурусти ҳисоб.', 'Некорректный статус аккаунта.'),
+    INVALID_EMAIL: L('Почтаи электрониро ворид кунед.', 'Введите email.'),
+    ALREADY_ENABLED: L('2FA аллакай фаъол аст.', '2FA уже включена.'),
+    NO_PENDING_SETUP: L('Аввал танзими 2FA-ро оғоз кунед.', 'Сначала начните настройку 2FA.'),
+    NOT_ENABLED: L('2FA ҳоло фаъол нест.', '2FA сейчас не включена.'),
     EMAIL_TAKEN: L('Ин почта аллакай ба қайд гирифта шудааст.', 'Эта почта уже зарегистрирована.'),
     WEAK_PASSWORD: L('Рамз бояд ҳадди ақал 8 аломат дошта бошад.', 'Пароль должен быть не короче 8 символов.'),
     INVALID_EMAIL: L('Почтаи электрониро дуруст нависед.', 'Введите корректный email.'),
@@ -202,6 +223,7 @@ function errMsg(error) {
     HANZI_PINYIN_REQUIRED: L('Иероглиф ва пиньин ҳатмианд.', 'Иероглиф и пиньинь обязательны.'),
   };
   if (map[code]) return map[code];
+  if (code === 'RATE_LIMITED') { const wait = Number(error?.data?.retryAfter); return wait > 0 ? L(`Хеле зиёд кӯшишҳо. Такрор кунед баъд аз ${wait} сония.`, `Слишком много запросов. Повторите через ${wait} с.`) : map.RATE_LIMITED; }
   const detail = error?.data?.message;
   return detail ? `${L('Хато', 'Ошибка')}: ${detail}` : L('Хатогии ногаҳонӣ. Такрор кунед.', 'Неожиданная ошибка. Попробуйте снова.');
 }
@@ -230,19 +252,114 @@ function statusLabel(status) {
   const m = {
     free: L('Ройгон', 'Бесплатно'), pending: L('Дар интизорӣ', 'Ожидает'), active: L('Фаъол', 'Активна'), trialing: L('Озмоишӣ', 'Пробный период'),
     past_due: L('Қарздор', 'Просрочена'), canceled: L('Бекоршуда', 'Отменена'), expired: L('Анҷомёфта', 'Истекла'), refunded: L('Баргардонидашуда', 'Возврат'),
+    paused: L('Боздоштшуда', 'Приостановлена'), revoked: L('Бекоршуда (соҳиб)', 'Отозвана (владелец)'), blocked: L('Баста', 'Заблокирован'),
   };
   return m[status] || status;
 }
 function statusClass(status) {
-  return { free: '', pending: 'amber', active: 'green', trialing: 'blue', past_due: 'red', canceled: 'amber', expired: '', refunded: 'blue' }[status] ?? '';
+  return { free: '', pending: 'amber', active: 'green', trialing: 'blue', past_due: 'red', canceled: 'amber', expired: '', refunded: 'blue', paused: 'amber', revoked: 'red', blocked: 'red' }[status] ?? '';
 }
 function statusBadge(status) { return `<span class="badge ${statusClass(status)}">${esc(statusLabel(status))}</span>`; }
 function paymentMethodName(m) { return typeof m.name === 'string' ? m.name : (m.name?.[state.lang] || m.name?.ru || m.id); }
 function methodIcon(id) { return { visa: 'VISA', mastercard: 'MC', korti_milli: 'КМ', alipay: '支付宝', wechat_pay: '微信', amex: 'AMEX' }[id] || 'PAY'; }
 
 /* ---------- auth ---------- */
+function fmtCountdown(seconds) {
+  const s = Math.max(0, Math.ceil(Number(seconds) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+function pwStrength(pw) {
+  const p = String(pw || '');
+  if (!p) return { score: 0, cls: '', label: L('Ҳадди ақал 8 аломат', 'Минимум 8 символов') };
+  let points = 0;
+  if (p.length >= 8) points += 1;
+  if (p.length >= 12) points += 1;
+  if (/[a-z]/.test(p) && /[A-Z]/.test(p)) points += 1;
+  if (/\d/.test(p)) points += 1;
+  if (/[^A-Za-z0-9]/.test(p)) points += 1;
+  if (p.length < 8) return { score: 1, cls: 'weak', label: L('Хеле заиф — ҳадди ақал 8 аломат', 'Слишком слабый — минимум 8 символов') };
+  if (points <= 1) return { score: 1, cls: 'weak', label: L('Заиф', 'Слабый') };
+  if (points === 2) return { score: 2, cls: 'fair', label: L('Миёна', 'Средний') };
+  if (points === 3) return { score: 3, cls: 'good', label: L('Хуб', 'Хороший') };
+  return { score: 4, cls: 'strong', label: L('Қавӣ', 'Надёжный') };
+}
+function pwStrengthHTML(pw) {
+  const s = pwStrength(pw);
+  return `<div class="pw-strength ${s.cls}" data-pw-strength><div class="pw-bars">${[1, 2, 3, 4].map((n) => `<i class="${n <= s.score ? 'on' : ''}"></i>`).join('')}</div><span class="pw-label">${esc(s.label)}</span></div>`;
+}
+function resetStepMeta() {
+  const step = state.reset ? state.reset.step : 1;
+  const meta = {
+    1: { eyebrow: 'Step 1 — Enter Your Email', title: L('Барқарорсозии рамз', 'Восстановление пароля'), sub: L('Почтаи худро ворид кунед — мо рамзи 6-рақама мефиристем.', 'Введите email, указанный при регистрации, — мы отправим 6-значный код.') },
+    2: { eyebrow: 'Step 2 — Verify Your Email', title: L('Тасдиқи почта', 'Подтверждение email'), sub: L('Рамзи 6-рақамаро аз номаи худ ворид кунед.', 'Введите 6-значный код из письма.') },
+    3: { eyebrow: 'Step 3 — Create New Password', title: L('Рамзи нав', 'Новый пароль'), sub: L('Рамзи нави боэътимод созед ва такрор кунед.', 'Создайте надёжный новый пароль и подтвердите его.') },
+    4: { eyebrow: 'Step 4 — Password Successfully Changed', title: L('Рамз иваз шуд!', 'Пароль изменён!'), sub: L('Ҳоло бо рамзи нав ба ҳисоб дароед.', 'Теперь войдите в аккаунт с новым паролем.') },
+  };
+  return meta[step] || meta[1];
+}
+function resetStepsHTML(step) {
+  return `<div class="reset-steps" aria-label="Password reset progress">${[1, 2, 3, 4].map((n) => `<span class="reset-step ${n < step ? 'done' : ''} ${n === step ? 'active' : ''}" aria-current="${n === step ? 'step' : 'false'}">${n < step ? '✓' : n}</span>`).join('<i></i>')}</div>`;
+}
+function resetBodyHTML() {
+  const r = state.reset; const step = r.step; const disabled = state.authBusy ? 'disabled' : '';
+  if (step === 1) {
+    return `<form id="reset-email-form" class="stack" novalidate>
+      <div class="field"><label for="reset-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="reset-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(r.email || '')}" required></div>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? L('Фиристодам…', 'Отправляем…') : L('Фиристодани рамз', 'Send Code')}</button>
+      <button type="button" class="btn btn-ghost btn-block" data-action="reset-back-login">← ${L('Бозгашт ба даромад', 'Back to login')}</button>
+    </form>`;
+  }
+  if (step === 2) {
+    return `<div class="notice blue mb-2"><span>✉️</span><div>${L('Агар ин почта сабт шуда бошад, мо рамзи 6-рақама фиристодем. Почта ва папкаи Spam-ро тафтиш кунед.', 'Если этот email зарегистрирован, мы отправили 6-значный код. Проверьте почту и папку «Спам».')}</div></div>
+    <form id="reset-code-form" class="stack" novalidate>
+      <div class="field"><label>${L('Почта', 'Email')}</label><div class="reset-email-chip">${esc(r.email)}</div></div>
+      <div class="field"><label for="reset-code">${L('Рамзи 6-рақама', '6-значный код')}</label><input class="input reset-code-input" id="reset-code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="000000" required></div>
+      <div class="reset-timer-row"><span class="tiny muted" data-reset-timer></span><button type="button" class="reset-resend" data-action="reset-resend" data-reset-resend>Resend Code</button></div>
+      <button id="reset-verify-btn" class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? L('Санҷем…', 'Проверяем…') : L('Тасдиқи рамз', 'Verify Code')}</button>
+      <button type="button" class="btn btn-ghost btn-block" data-action="reset-change-email">← ${L('Тағйири почта', 'Change email')}</button>
+    </form>`;
+  }
+  if (step === 3) {
+    return `<form id="reset-password-form" class="stack" novalidate>
+      <div class="field"><label for="reset-new-password">${L('Рамзи нав', 'New Password')}</label><input class="input" id="reset-new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="••••••••" required>${pwStrengthHTML('')}</div>
+      <div class="field"><label for="reset-confirm-password">${L('Тасдиқи рамз', 'Confirm Password')}</label><input class="input" id="reset-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="••••••••" required></div>
+      <div class="tiny muted" data-reset-timer></div>
+      <button id="reset-confirm-btn" class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? L('Нигоҳ медорем…', 'Сохраняем…') : L('Нигоҳ доштани рамзи нав', 'Save New Password')}</button>
+      <button type="button" class="btn btn-ghost btn-block" data-action="reset-back-login">← ${L('Бекор кардан', 'Cancel')}</button>
+    </form>`;
+  }
+  return `<div class="reset-success">
+      <div class="reset-success-icon" aria-hidden="true">✓</div>
+      <div class="notice green"><span>🔐</span><div>${L('Рамзи нав нигоҳ дошта шуд. Ҳама сессияҳои қаблӣ бекор шуданд — ҳоло бо рамзи нав дароед.', 'Новый пароль сохранён. Все предыдущие сессии завершены — теперь войдите с новым паролем.')}</div></div>
+    </div>
+    <button class="btn btn-primary btn-lg btn-block" type="button" data-action="reset-to-login">${L('Бозгашт ба даромад', 'Back to Login')}</button>`;
+}
 function authHTML() {
   const isLogin = state.authMode === 'login';
+  const reset = state.reset;
+  const meta = resetStepMeta();
+  const heading = reset ? meta.title : state.twoFactor ? L('Тасдиқи 2FA', 'Подтверждение 2FA') : isLogin ? L('Хуш омадед!', 'С возвращением!') : L('Ҳисоб созед', 'Создайте аккаунт');
+  const subtitle = reset ? meta.sub : state.twoFactor ? L('Рамзи 6-рақама аз барномаи аутентификатсия ё рамзи эҳтиётиро ворид кунед.', 'Введите 6-значный код из приложения-аутентификатора или резервный код.') : isLogin ? L('Ба ҳисоби худ дароед ва омӯзишро идома диҳед.', 'Войдите в аккаунт и продолжите обучение.') : L('Бақайдгирӣ ройгон аст: ҳама зинаҳои HSK 1–6 ҳоло кушодаанд.', 'Регистрация бесплатна: все уровни HSK 1–6 сейчас открыты.');
+  const authBody = reset
+    ? resetBodyHTML()
+    : `${state.twoFactor ? `<form id="twofa-form" class="stack" novalidate>
+          <div class="field"><label for="twofa-code">${L('Рамзи 2FA', 'Код 2FA')}</label><input class="input" id="twofa-code" name="code" type="text" inputmode="text" autocomplete="one-time-code" maxlength="12" placeholder="123456" required></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Санҷем…', 'Проверяем…') : L('Тасдиқ кардан', 'Подтвердить')}</button>
+          <button class="btn btn-ghost btn-block" type="button" data-action="twofa-cancel">${L('Бекор кардан', 'Отмена')}</button>
+        </form>` : ''}
+        <form id="login-form" class="stack ${isLogin && !state.twoFactor ? '' : 'hidden'}" novalidate>
+          <div class="field"><label for="login-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="login-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(state.loginEmail || '')}" required></div>
+          <div class="field"><label for="login-password">${L('Рамз', 'Пароль')}</label><input class="input" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
+          <div style="text-align:right;margin-top:-4px"><button type="button" class="auth-link" data-action="forgot-open">Forgot Password?</button></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Ладем…', 'Входим…') : L('Даромад', 'Войти')}</button>
+        </form>
+        <form id="register-form" class="stack ${!isLogin && !state.twoFactor ? '' : 'hidden'}" novalidate>
+          <div class="field"><label for="reg-name">${L('Ном', 'Имя')}</label><input class="input" id="reg-name" name="name" type="text" autocomplete="name" maxlength="60" placeholder="${L('Масалан: Меҳрӯз', 'Например: Мехруз')}"></div>
+          <div class="field"><label for="reg-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="reg-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required></div>
+          <div class="field"><label for="reg-password">${L('Рамз (ҳадди ақал 8 аломат)', 'Пароль (минимум 8 символов)')}</label><input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="••••••••" required></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Сохта истодаем…', 'Создаём…') : L('Сохтани ҳисоб', 'Создать аккаунт')}</button>
+        </form>
+        <div class="notice auth-note"><span>🔐</span><div>${L('Рамз бо scrypt ҳаш карда мешавад. Сессия дар cookie-и HttpOnly нигоҳ дошта мешавад.', 'Пароль хешируется scrypt. Сессия хранится в HttpOnly-cookie.')}</div></div>`;
   return `<div class="auth-wrap">
     <section class="auth-hero">
       <div class="auth-brand"><div class="brand-mark">宝</div><div><b>BAO CHINESE</b><span>HSK 1–6 · 汉语</span></div></div>
@@ -265,31 +382,49 @@ function authHTML() {
       </div>
       <div class="auth-card">
         <div class="auth-mascot">${mascotImg('welcome', '', 'auth')}<div class="mascot-bubble">${L('Салом! Ман BAO ҳастам. Биё чиниро якҷоя омӯзем! 👋', 'Привет! Я BAO. Давай учить китайский вместе! 👋')}</div></div>
-        <h2>${isLogin ? L('Хуш омадед!', 'С возвращением!') : L('Ҳисоб созед', 'Создайте аккаунт')}</h2>
-        <p class="soft">${isLogin ? L('Ба ҳисоби худ дароед ва омӯзишро идома диҳед.', 'Войдите в аккаунт и продолжите обучение.') : L('Бақайдгирӣ ройгон аст: ҳама зинаҳои HSK 1–6 ҳоло кушодаанд.', 'Регистрация бесплатна: все уровни HSK 1–6 сейчас открыты.')}</p>
-        <div class="auth-tabs" role="tablist">
+        ${reset ? `${resetStepsHTML(reset.step)}<div class="reset-eyebrow">${meta.eyebrow}</div>` : ''}
+        <h2>${heading}</h2>
+        <p class="soft">${subtitle}</p>
+        ${reset ? '' : `<div class="auth-tabs ${state.twoFactor ? 'hidden' : ''}" role="tablist">
           <button class="auth-tab ${isLogin ? 'active' : ''}" data-action="auth-tab" data-mode="login">${L('Даромад', 'Вход')}</button>
           <button class="auth-tab ${!isLogin ? 'active' : ''}" data-action="auth-tab" data-mode="register">${L('Бақайдгирӣ', 'Регистрация')}</button>
-        </div>
-        ${state.authError ? `<div class="notice red mb-2"><span>⚠️</span><div>${esc(state.authError)}</div></div>` : ''}
-        <form id="login-form" class="stack ${isLogin ? '' : 'hidden'}" novalidate>
-          <div class="field"><label for="login-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="login-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required></div>
-          <div class="field"><label for="login-password">${L('Рамз', 'Пароль')}</label><input class="input" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
-          <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Ладем…', 'Входим…') : L('Даромад', 'Войти')}</button>
-        </form>
-        <form id="register-form" class="stack ${isLogin ? 'hidden' : ''}" novalidate>
-          <div class="field"><label for="reg-name">${L('Ном', 'Имя')}</label><input class="input" id="reg-name" name="name" type="text" autocomplete="name" maxlength="60" placeholder="${L('Масалан: Меҳрӯз', 'Например: Мехруз')}"></div>
-          <div class="field"><label for="reg-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="reg-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required></div>
-          <div class="field"><label for="reg-password">${L('Рамз (ҳадди ақал 8 аломат)', 'Пароль (минимум 8 символов)')}</label><input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="••••••••" required></div>
-          <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Сохта истодаем…', 'Создаём…') : L('Сохтани ҳисоб', 'Создать аккаунт')}</button>
-        </form>
-        <div class="notice auth-note"><span>🔐</span><div>${L('Рамз бо scrypt ҳаш карда мешавад. Сессия дар cookie-и HttpOnly нигоҳ дошта мешавад.', 'Пароль хешируется scrypt. Сессия хранится в HttpOnly-cookie.')}</div></div>
+        </div>`}
+        ${state.authError ? `<div class="notice red mb-2" role="alert"><span>⚠️</span><div>${esc(state.authError)}</div></div>` : ''}
+        ${authBody}
       </div>
     </section>
   </div>`;
 }
+function stopResetTimer() {
+  if (state.resetTimer) { clearInterval(state.resetTimer); state.resetTimer = null; }
+}
+function updateResetTimerUI() {
+  const r = state.reset; if (!r) return;
+  const now = Date.now();
+  const left = r.expiresAt ? Math.max(0, Math.ceil((r.expiresAt - now) / 1000)) : 0;
+  const resendLeft = r.resendAt ? Math.max(0, Math.ceil((r.resendAt - now) / 1000)) : 0;
+  const tokenLeft = r.tokenExpiresAt ? Math.max(0, Math.ceil((r.tokenExpiresAt - now) / 1000)) : 0;
+  document.querySelectorAll('[data-reset-timer]').forEach((el) => {
+    if (r.step === 2) el.textContent = left > 0 ? L(`Рамз амал мекунад: ${fmtCountdown(left)}`, `Код действует ещё ${fmtCountdown(left)}`) : L('Мӯҳлати рамз (10 дақиқа) тамом шуд. Рамзи нав дархост кунед.', 'Срок действия кода (10 минут) истёк. Запросите новый код.');
+    else if (r.step === 3) el.textContent = tokenLeft > 0 ? L(`Вақти тағйири рамз: ${fmtCountdown(tokenLeft)}`, `Время на смену пароля: ${fmtCountdown(tokenLeft)}`) : L('Вақти тағйири рамз тамом шуд. Рамзи нав дархост кунед.', 'Время на смену пароля истекло. Запросите новый код.');
+  });
+  document.querySelectorAll('[data-reset-resend]').forEach((el) => {
+    el.disabled = resendLeft > 0 || state.authBusy;
+    el.textContent = resendLeft > 0 ? `Resend Code (${resendLeft}s)` : 'Resend Code';
+  });
+  const verifyBtn = document.getElementById('reset-verify-btn');
+  if (verifyBtn && r.step === 2) verifyBtn.disabled = state.authBusy || left <= 0;
+  const confirmBtn = document.getElementById('reset-confirm-btn');
+  if (confirmBtn && r.step === 3) confirmBtn.disabled = state.authBusy || tokenLeft <= 0;
+}
+function startResetTimer() {
+  stopResetTimer();
+  state.resetTimer = setInterval(updateResetTimerUI, 1000);
+  updateResetTimerUI();
+}
 function renderAuth() {
   applyHTML(app, authHTML());
+  if (state.reset && (state.reset.step === 2 || state.reset.step === 3)) startResetTimer(); else stopResetTimer();
   window.scrollTo(0, 0);
 }
 
@@ -871,56 +1006,67 @@ function payStatusLabel(status) {
 function payStatusClass(status) { return { succeeded: 'green', failed: 'red', pending: 'amber', refunded: 'blue', disputed: 'red' }[status] || ''; }
 async function screenAdmin() {
   if (!state.me?.isAdmin) return `<div class="card"><div class="empty"><b>${L('Дастрасӣ нест', 'Доступ запрещён')}</b>${L('Ин бахш танҳо барои соҳиби платформа (qnabibullo@gmail.com) аст.', 'Этот раздел только для владельца платформы (qnabibullo@gmail.com).')}</div></div>`;
-  const tab = state.adminTab; let data = null;
+  const tab = ADMIN_TABS.some((t) => t[0] === state.adminTab) ? state.adminTab : 'overview';
+  let data = null;
   if (tab === 'overview') { const [ov, req] = await Promise.all([api('/api/admin/overview'), api('/api/admin/payment-requests?status=pending')]); data = { ov, pendingRequests: req.requests || [], requestCounts: req.counts }; }
   else if (tab === 'students') {
     if (state.adminStudentView) data = await api('/api/admin/students/' + state.adminStudentView);
-    else data = await api('/api/admin/students?search=' + encodeURIComponent(state.adminStudentSearch || ''));
+    else data = await api('/api/admin/students?search=' + encodeURIComponent(state.adminStudentSearch || '') + '&filter=' + encodeURIComponent(state.adminStudentFilter || 'all'));
+  }
+  else if (tab === 'subscriptions') {
+    const [subs, grants] = await Promise.all([api('/api/admin/subscriptions'), api('/api/admin/grants?status=' + encodeURIComponent(state.adminGrantStatus || ''))]);
+    data = { subscriptions: subs.subscriptions || [], grants: grants.grants || [], summary: grants.summary || {} };
   }
   else if (tab === 'payments') {
-    const [pay, req] = await Promise.all([
+    const [pay, req, po] = await Promise.all([
       api('/api/admin/payments?status=' + encodeURIComponent(state.paymentFilter || '') + '&limit=300'),
       api('/api/admin/payment-requests?status=' + encodeURIComponent(state.adminRequestFilter || '')),
+      api('/api/admin/payouts'),
     ]);
-    data = { payments: pay.payments || [], requests: req.requests || [], requestCounts: req.counts };
+    data = { payments: pay.payments || [], requests: req.requests || [], requestCounts: req.counts, payouts: po };
   }
-  else if (tab === 'subscriptions') data = await api('/api/admin/subscriptions');
-  else if (tab === 'payouts') data = await api('/api/admin/payouts');
-  else if (tab === 'vocab') { const f = state.adminVocabFilter; const params = new URLSearchParams({ curriculum: f.curriculum, page: String(f.page), limit: '12' }); if (f.level) params.set('level', f.level); if (f.search) params.set('search', f.search); data = await api('/api/admin/vocabulary?' + params.toString()); }
   else if (tab === 'lessons') {
-    const f = state.adminLessonFilter;
-    data = await api('/api/admin/lessons?curriculum=' + encodeURIComponent(f.curriculum) + (f.level ? '&level=' + encodeURIComponent(f.level) : ''));
-    data.lessonDetail = state.lessonEdit ? (await api('/api/admin/lessons/' + state.lessonEdit)).lesson : null;
-    if (data.lessonDetail && state.lessonWordsFor !== state.lessonEdit) {
-      state.lessonWords = data.lessonDetail.words.map((w) => ({ id: w.id, hanzi: w.hanzi, pinyin: w.pinyin, ru: w.ru || '', tg: w.tg || '', en: w.en || '' }));
-      state.lessonWordsFor = state.lessonEdit;
-      state.lessonWordSearch = ''; state.lessonWordResults = [];
+    if (state.adminSub.lessons === 'vocab') {
+      const f = state.adminVocabFilter; const params = new URLSearchParams({ curriculum: f.curriculum, page: String(f.page), limit: '12' });
+      if (f.level) params.set('level', f.level); if (f.search) params.set('search', f.search);
+      data = await api('/api/admin/vocabulary?' + params.toString());
+    } else {
+      const f = state.adminLessonFilter;
+      data = await api('/api/admin/lessons?curriculum=' + encodeURIComponent(f.curriculum) + (f.level ? '&level=' + encodeURIComponent(f.level) : ''));
+      data.lessonDetail = state.lessonEdit ? (await api('/api/admin/lessons/' + state.lessonEdit)).lesson : null;
+      if (data.lessonDetail && state.lessonWordsFor !== state.lessonEdit) {
+        state.lessonWords = data.lessonDetail.words.map((w) => ({ id: w.id, hanzi: w.hanzi, pinyin: w.pinyin, ru: w.ru || '', tg: w.tg || '', en: w.en || '' }));
+        state.lessonWordsFor = state.lessonEdit;
+        state.lessonWordSearch = ''; state.lessonWordResults = [];
+      }
     }
   }
-  else if (tab === 'providers') data = await api('/api/admin/settings');
+  else if (tab === 'levels') data = await api('/api/admin/levels?curriculum=' + encodeURIComponent(state.adminLevelsCurriculum));
+  else if (tab === 'analytics') data = await api('/api/admin/analytics?curriculum=' + encodeURIComponent(state.adminAnalyticsCurriculum));
   else if (tab === 'audit') data = await api('/api/admin/audit');
-  else if (tab === 'security') data = await api('/api/admin/audit');
+  else if (tab === 'settings') {
+    const [settings, twoFa, audit] = await Promise.all([api('/api/admin/settings'), api('/api/admin/security/2fa'), api('/api/admin/audit')]);
+    data = { ...settings, twoFactor: twoFa, audit };
+  }
   state.adminData = data;
   return adminHTML(tab, data);
 }
 const ADMIN_TABS = [
-  ['overview', '📊', 'Умумӣ', 'Обзор'], ['students', '👥', 'Донишҷӯён', 'Студенты'], ['payments', '💳', 'Пардохтҳо', 'Платежи'], ['subscriptions', '🔁', 'Обунаҳо', 'Подписки'],
-  ['lessons', '📚', 'Курс', 'Курс'], ['vocab', '🀄', 'Луғат', 'Словарь'], ['payouts', '🏦', 'Пардохтҳо ба бонк', 'Выплаты'], ['providers', '⚙️', 'Провайдерҳо', 'Провайдеры'],
-  ['audit', '🧾', 'Аудит', 'Аудит'], ['security', '🔐', 'Амният', 'Безопасность'],
+  ['overview', '📊', 'Умумӣ', 'Обзор'], ['students', '👥', 'Донишҷӯён', 'Студенты'], ['subscriptions', '✦', 'Обунаҳо', 'Подписки'], ['payments', '💳', 'Пардохтҳо', 'Платежи'],
+  ['lessons', '📚', 'Дарсҳо', 'Уроки'], ['levels', '🎓', 'Зинаҳои HSK', 'Уровни HSK'], ['analytics', '📈', 'Аналитика', 'Аналитика'], ['audit', '🧾', 'Audit Logs', 'Журнал аудита'], ['settings', '⚙️', 'Танзимот', 'Настройки'],
 ];
 function adminHTML(tab, data) {
   const tabs = ADMIN_TABS.map(([id, ic, tg, ru]) => `<button class="admin-tab ${tab === id ? 'active' : ''}" data-action="admin-tab" data-tab="${id}">${ic} ${esc(L(tg, ru))}</button>`).join('');
   let body = '';
   if (tab === 'overview') body = adminOverviewOwnerHTML(data);
   else if (tab === 'students') body = adminStudentsHTML(data);
-  else if (tab === 'payments') body = adminPaymentsOwnerHTML(data);
-  else if (tab === 'subscriptions') body = adminSubscriptionsOwnerHTML(data);
-  else if (tab === 'payouts') body = adminPayoutsHTML(data);
-  else if (tab === 'vocab') body = adminVocabHTML(data);
-  else if (tab === 'lessons') body = adminCourseHTML(data);
-  else if (tab === 'providers') body = adminProvidersHTML(data);
+  else if (tab === 'subscriptions') body = adminSubscriptionsTabHTML(data);
+  else if (tab === 'payments') body = adminPaymentsTabHTML(data);
+  else if (tab === 'lessons') body = adminLessonsTabHTML(data);
+  else if (tab === 'levels') body = adminLevelsHTML(data);
+  else if (tab === 'analytics') body = adminAnalyticsHTML(data);
   else if (tab === 'audit') body = adminAuditHTML(data);
-  else if (tab === 'security') body = adminSecurityHTML(data);
+  else if (tab === 'settings') body = adminSettingsTabHTML(data);
   return `<div class="page-head owner-head"><div><div class="eyebrow">BAO CHINESE · OWNER DASHBOARD</div><h1>${L('Панели соҳиб', 'Панель владельца')}</h1><p>${L('Тамоми платформа аз як ҳисоб: донишҷӯён, Premium, пардохтҳо, обунаҳо, курс ва амният. Дастрасӣ танҳо барои qnabibullo@gmail.com.', 'Вся платформа из одного аккаунта: студенты, Premium, платежи, подписки, курс и безопасность. Доступ только для qnabibullo@gmail.com.')}</p></div><span class="badge dark owner-badge">🔐 ${L('Танҳо соҳиб', 'Только владелец')}</span></div>
     <div class="admin-tabs">${tabs}</div>
     <div>${body}</div>`;
@@ -936,7 +1082,7 @@ function adminOverviewOwnerHTML({ ov, pendingRequests = [], requestCounts = {} }
   const pendingRows = pendingRequests.slice(0, 5).map((r) => `<div class="status-row"><span class="k">${esc(r.userEmail || '')}<span class="sub">${esc(r.method || '—')} · ${r.paidAt ? fmtDate(r.paidAt) : fmtDate(r.createdAt)}</span></span><span class="v">${money(r.amountCents, r.currency)}</span></div>`).join('');
   return `${freeCard}<div class="kpi-grid">
       <div class="kpi accent"><div class="k-label">${L('Ҳама донишҷӯён', 'Всего студентов')}</div><div class="k-value">${o.totalStudents ?? 0}</div><div class="k-sub">${L('ба қайд гирифташуда', 'зарегистрировано')}</div></div>
-      <div class="kpi"><div class="k-label">${L('Premium фаъол', 'Активных Premium')}</div><div class="k-value">${o.premiumStudents ?? 0}</div><div class="k-sub">${L('доступ ба HSK 1–6', 'доступ к HSK 1–6')}</div></div>
+      <div class="kpi"><div class="k-label">${L('Premium фаъол', 'Активных Premium')}</div><div class="k-value">${o.premiumStudents ?? 0}</div><div class="k-sub">${L('пардохт', 'платных')}: ${o.paidPremiumStudents ?? 0} · ${L('дастӣ', 'вручную')}: ${o.manualPremiumStudents ?? 0}</div></div>
       <div class="kpi"><div class="k-label">${L('Донишҷӯёни ройгон', 'Бесплатные студенты')}</div><div class="k-value">${o.freeStudents ?? 0}</div><div class="k-sub">${L('бе обунаи Premium', 'без подписки Premium')}</div></div>
       <div class="kpi dark"><div class="k-label">${L('Даромади умумӣ', 'Общая выручка')}</div><div class="k-value">${money(o.totalRevenueCents ?? 0)}</div><div class="k-sub">${L('пардохтҳои тасдиқшуда', 'подтверждённые платежи')}</div></div>
       <div class="kpi"><div class="k-label">${L('Даромади моҳ', 'Доход за месяц')}</div><div class="k-value">${money(o.monthRevenueCents ?? 0)}</div><div class="k-sub">${L('моҳи ҷорӣ, пас аз баргардонӣ', 'текущий месяц, после возвратов')}</div></div>
@@ -964,34 +1110,42 @@ function adminOverviewOwnerHTML({ ov, pendingRequests = [], requestCounts = {} }
       </div>
     </div>
     <div class="card mt-3"><div class="card-title"><h3>${L('Ҳисоботҳо', 'Отчёты')}</h3><span class="tiny muted">CSV · UTF-8</span></div><div class="row wrap"><a class="btn btn-dark btn-sm" href="/api/admin/export/payments.csv" download>⬇ ${L('Ҳисоботи пардохтҳо', 'Отчёт по платежам')}</a><a class="btn btn-ghost btn-sm" href="/api/admin/export/subscriptions.csv" download>⬇ ${L('Ҳисоботи обунаҳо', 'Отчёт по подпискам')}</a><a class="btn btn-ghost btn-sm" href="/api/admin/export/payouts.csv" download>⬇ ${L('Ҳисоботи пардохтҳои бонкӣ', 'Отчёт по выплатам')}</a></div></div>
-    <div class="card mt-3"><div class="card-title"><h3>${L('Ҳолати интегратсияҳо', 'Статус интеграций')}</h3><button class="btn btn-ghost btn-sm" data-action="admin-tab" data-tab="providers">${L('Танзимот', 'Настройки')} →</button></div><div class="status-list">
+    <div class="card mt-3"><div class="card-title"><h3>${L('Ҳолати интегратсияҳо', 'Статус интеграций')}</h3><button class="btn btn-ghost btn-sm" data-action="admin-tab" data-tab="settings" data-sub="providers">${L('Танзимот', 'Настройки')} →</button></div><div class="status-list">
       <div class="status-row"><span class="k">Paddle Billing</span><span class="v">${providers.paddle?.configured ? `✓ ${L('Тайёр', 'Готов')} · ${providers.paddle.environment}` : L('Интизори танзим', 'Ожидает настройки')}</span></div>
       <div class="status-row"><span class="k">Alif Acquiring</span><span class="v">${providers.alif?.configured ? `${L('Калидҳо ворид шудаанд', 'Ключи указаны')} · ${providers.alif.environment}` : L('Интизори танзим', 'Ожидает настройки')} · ${L('такрорӣ ғайрифаъол', 'recurring выключен')}</span></div>
     </div></div>`;
 }
+function planLabel(type) {
+  return { 'paid': L('Пардохтӣ', 'Платный'), 'manual': L('Дастӣ', 'Вручную'), 'paid+manual': L('Пардохтӣ + дастӣ', 'Платный + вручную'), 'free': 'Free' }[type] || type || 'Free';
+}
 function adminStudentsHTML(data) {
   if (state.adminStudentView) return adminStudentDetailHTML(data);
-  const users = data.users || [];
+  const users = data.users || []; const c = data.counts || {};
+  const filterOpts = [['all', `${L('Ҳама', 'Все')} (${c.all ?? data.total ?? 0})`], ['premium', `Premium (${c.premium ?? 0})`], ['free', `Free (${c.free ?? 0})`], ['manual', `${L('Дастӣ', 'Вручную')} (${c.manual ?? 0})`], ['paid', `${L('Пардохтӣ', 'Платные')} (${c.paid ?? 0})`], ['blocked', `${L('Баста', 'Заблокированные')} (${c.blocked ?? 0})`]];
   const rows = users.map((u) => {
     const open = state.adminPremiumFor === u.id;
     const defaultExpiry = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     const expVal = state.adminExpiryDraft[u.id] ?? (u.currentPeriodEnd ? String(u.currentPeriodEnd).slice(0, 10) : defaultExpiry);
+    const blocked = u.accountStatus === 'blocked';
+    const hasManual = u.manualStatus === 'active' || u.manualStatus === 'paused';
     const main = `<tr>
       <td>${esc(u.name)}<span class="sub">${esc(u.email)}</span></td>
-      <td>${statusBadge(u.subscriptionStatus)}${u.currentPeriodEnd ? `<span class="sub">${L('То', 'До')}: ${fmtDate(u.currentPeriodEnd)}</span>` : ''}${u.subscriptionProvider ? `<span class="sub">${esc(providerLabel(u.subscriptionProvider))}</span>` : ''}</td>
+      <td>${blocked ? `<span class="badge red">${L('Баста', 'Заблокирован')}</span>` : `<span class="badge green">${L('Фаъол', 'Активен')}</span>`}<div class="mt-1"><button class="btn btn-ghost btn-sm" data-action="${blocked ? 'admin-student-unblock' : 'admin-student-block'}" data-id="${u.id}" data-email="${esc(u.email)}">${blocked ? L('Кушодан', 'Разблокировать') : L('Бастан', 'Заблокировать')}</button></div></td>
+      <td><span class="badge ${u.planType === 'free' ? '' : 'gold'}">${esc(planLabel(u.planType))}</span> ${statusBadge(u.subscriptionStatus)}${u.premiumStart ? `<span class="sub">${L('Оғоз', 'Начало')}: ${fmtDate(u.premiumStart)}</span>` : ''}${u.premiumEnd ? `<span class="sub">${L('Анҷом', 'Окончание')}: ${fmtDate(u.premiumEnd)}</span>` : ''}${u.manualStatus === 'paused' ? `<span class="sub">${L('Дастӣ боздошт шудааст', 'Ручной приостановлен')}</span>` : ''}</td>
       <td class="num">${u.xp}<span class="sub">${u.completedLessons} ${L('дарс', 'уроков')}</span></td>
       <td>${fmtDate(u.createdAt)}</td>
       <td><div class="row wrap" style="gap:6px"><button class="btn btn-ghost btn-sm" data-action="admin-student-view" data-id="${u.id}">📈 ${L('Пешравӣ', 'Прогресс')}</button><button class="btn ${open ? 'btn-primary' : 'btn-ghost'} btn-sm" data-action="admin-student-open" data-id="${u.id}">✦ Premium</button></div></td>
     </tr>`;
     if (!open) return main;
-    return main + `<tr class="edit-row"><td colspan="5"><div class="panel-grid">
-      <div><b>${L('Фаъол кардани Premium', 'Активировать Premium')}</b><p class="small soft">${L('30 рӯз аз ҳозир.', '30 дней с текущего момента.')}</p><button class="btn btn-primary btn-sm" data-action="admin-student-activate" data-id="${u.id}">${L('Фаъол кардани Premium — 30 рӯз', 'Активировать Premium — 30 дней')}</button></div>
-      <div><b>${L('Санаи анҷоми обуна', 'Дата окончания подписки')}</b><div class="row mt-1" style="gap:6px"><input class="input" type="date" data-student-expiry="${u.id}" value="${esc(expVal)}" style="max-width:170px"><button class="btn btn-dark btn-sm" data-action="admin-student-set-expiry" data-id="${u.id}">${L('Нигоҳ доштани сана', 'Сохранить дату')}</button></div></div>
-      <div><b>${L('Хомӯш кардани Premium', 'Отключить Premium')}</b><p class="small soft">${L('Дастрасиро фавран мебандад.', 'Закрывает доступ сразу.')}</p><button class="btn btn-danger btn-sm" data-action="admin-student-deactivate" data-id="${u.id}" ${u.premium ? '' : 'disabled'}>${L('Хомӯш кардани Premium', 'Отключить Premium')}</button></div>
+    return main + `<tr class="edit-row"><td colspan="6"><div class="panel-grid">
+      <div><b>${L('Додани Premium аз ҳозир', 'Выдать Premium с текущего момента')}</b><div class="row mt-1" style="gap:6px"><input class="input" type="number" min="1" max="3650" value="30" data-student-days="${u.id}" style="max-width:100px" aria-label="days"><button class="btn btn-primary btn-sm" data-action="admin-student-activate" data-id="${u.id}">${L('Додан', 'Выдать')}</button></div><span class="tiny muted">${L('Рӯзҳо аз ҳозир', 'Дней с текущего момента')}</span></div>
+      <div><b>${L('Санаи анҷоми гранти дастӣ', 'Дата окончания ручного Premium')}</b><div class="row mt-1" style="gap:6px"><input class="input" type="date" data-student-expiry="${u.id}" value="${esc(expVal)}" style="max-width:170px"><button class="btn btn-dark btn-sm" data-action="admin-student-set-expiry" data-id="${u.id}">${L('Нигоҳ доштани сана', 'Сохранить дату')}</button></div></div>
+      <div><b>${L('Бозхонди гранти дастӣ', 'Отозвать ручной Premium')}</b><p class="small soft">${L('Обунаи пардохтӣ тағйир намеёбад.', 'Платная подписка не изменится.')}</p><button class="btn btn-danger btn-sm" data-action="admin-student-deactivate" data-id="${u.id}" ${hasManual ? '' : 'disabled'}>${L('Бозхондан', 'Отозвать')}</button></div>
+      <div><b>${L('Бозгашт ба Free', 'Вернуть на Free')}</b><p class="small soft">${L('Ҳама грантҳо ва обунаҳои фаъолро мебандад.', 'Закрывает все гранты и активные подписки.')}</p><button class="btn btn-danger btn-sm" data-action="admin-student-return-free" data-id="${u.id}" data-email="${esc(u.email)}" ${u.premium || u.subscriptionStatus !== 'free' ? '' : 'disabled'}>${L('Бозгашт ба Free', 'Вернуть на Free')}</button></div>
     </div></td></tr>`;
   }).join('');
-  return `<div class="card"><div class="card-title"><h3>${L('Донишҷӯён', 'Студенты')} · ${data.total ?? 0}</h3><form id="admin-student-search-form" class="search-box"><input class="input" id="admin-student-search" type="search" value="${esc(state.adminStudentSearch || '')}" placeholder="${L('Ҷустуҷӯ аз рӯи email…', 'Поиск по email…')}"><button class="btn btn-dark btn-sm" type="submit">${L('Ҷустуҷӯ', 'Найти')}</button></form></div>
-    ${rows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Донишҷӯ', 'Студент')}</th><th>${L('Обуна', 'Подписка')}</th><th class="num">XP / ${L('Дарсҳо', 'Уроки')}</th><th>${L('Бақайдгирӣ', 'Регистрация')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>${L('Донишҷӯён ёфт нашуданд', 'Студенты не найдены')}</b>${L('Ҷустуҷӯро тағйир диҳед.', 'Измените поисковый запрос.')}</div>`}
+  return `<div class="card"><div class="card-title"><h3>${L('Донишҷӯён', 'Студенты')} · ${data.total ?? 0}</h3><div class="row wrap"><select class="input" style="width:auto;padding:7px 10px;font-size:13px" data-change="admin-student-filter">${filterOpts.map(([v, l]) => `<option value="${v}" ${state.adminStudentFilter === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><form id="admin-student-search-form" class="search-box"><input class="input" id="admin-student-search" type="search" value="${esc(state.adminStudentSearch || '')}" placeholder="${L('Ҷустуҷӯ аз рӯи email ё ном…', 'Поиск по email или имени…')}"><button class="btn btn-dark btn-sm" type="submit">${L('Ҷустуҷӯ', 'Найти')}</button></form></div></div>
+    ${rows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Донишҷӯ', 'Студент')}</th><th>${L('Ҳисоб', 'Аккаунт')}</th><th>${L('Обуна', 'Подписка')}</th><th class="num">XP / ${L('Дарсҳо', 'Уроки')}</th><th>${L('Бақайдгирӣ', 'Регистрация')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>${L('Донишҷӯён ёфт нашуданд', 'Студенты не найдены')}</b>${L('Ҷустуҷӯ ё филтрро тағйир диҳед.', 'Измените поиск или фильтр.')}</div>`}
   </div>`;
 }
 function adminStudentDetailHTML(data) {
@@ -1000,8 +1154,10 @@ function adminStudentDetailHTML(data) {
   const hist = (data.subscriptionHistory || []).map((s) => `<tr><td>${esc(providerLabel(s.provider))}</td><td><span class="badge ${statusClass(s.status)}">${esc(statusLabel(s.status))}</span></td><td>${s.currentPeriodStart ? fmtDate(s.currentPeriodStart) : '—'} — ${s.currentPeriodEnd ? fmtDate(s.currentPeriodEnd) : '—'}</td><td>${s.cancelAtPeriodEnd ? L('Бекор мешавад', 'Отменяется') : '—'}</td></tr>`).join('');
   const pays = (data.payments || []).map((x) => `<tr><td>${fmtDate(x.paidAt || x.createdAt, true)}<span class="sub">#${x.id}</span></td><td class="num">${money(x.amountCents, x.currency)}</td><td>${esc(providerLabel(x.provider))}</td><td><span class="badge ${payStatusClass(x.status)}">${esc(payStatusLabel(x.status))}</span></td></tr>`).join('');
   const reqs = (data.requests || []).map((r) => `<tr><td>${fmtDate(r.createdAt, true)}</td><td class="num">${money(r.amountCents, r.currency)}</td><td>${esc(r.method || '—')}</td><td><span class="badge ${r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'red' : 'amber'}">${esc(proofStatusLabel(r.status))}</span>${r.reviewNote ? `<span class="sub">${esc(r.reviewNote)}</span>` : ''}</td></tr>`).join('');
-  return `<div class="row between wrap mb-2"><button class="btn btn-ghost btn-sm" data-action="admin-student-back">← ${L('Бозгашт ба рӯйхат', 'Назад к списку')}</button><button class="btn btn-primary btn-sm" data-action="admin-student-premium-from-detail" data-id="${u.id}">✦ ${L('Идора кардани Premium', 'Управлять Premium')}</button></div>
-  <div class="card"><div class="profile-head"><div class="avatar lg">${esc((u.name || 'S').trim().charAt(0).toUpperCase())}</div><div class="grow"><h3 style="font-family:var(--display);font-size:18px">${esc(u.name)}</h3><div class="small muted">${esc(u.email)}</div><div class="row mt-1" style="gap:6px">${statusBadge(sub.status || 'free')}${sub.currentPeriodEnd ? `<span class="badge">${L('То', 'До')}: ${fmtDate(sub.currentPeriodEnd)}</span>` : ''}${data.premium ? `<span class="badge gold">Premium</span>` : ''}</div></div><div class="tiny muted">${L('Бақайдгирӣ', 'Регистрация')}: ${fmtDate(u.createdAt)}</div></div>
+  const grantRows = (data.grantHistory || []).map((g) => `<tr><td><span class="badge ${statusClass(g.status)}">${esc(statusLabel(g.status))}</span></td><td>${esc(g.plan)}</td><td>${g.startsAt ? fmtDate(g.startsAt) : '—'} — ${g.expiresAt ? fmtDate(g.expiresAt) : '—'}</td><td class="num">${g.durationDays ?? '—'}</td><td>${g.note ? esc(g.note) : '—'}<span class="sub">${fmtDate(g.createdAt, true)}</span></td></tr>`).join('');
+  const accessLabels = { owner: L('Соҳиб', 'Владелец'), paid: L('Обунаи пардохтӣ', 'Платная подписка'), manual: L('Гранти дастӣ', 'Ручной грант'), free_mode: L('Давраи ройгон', 'Свободный режим'), none: 'Free' };
+  return `<div class="row between wrap mb-2"><button class="btn btn-ghost btn-sm" data-action="admin-student-back">← ${L('Бозгашт ба рӯйхат', 'Назад к списку')}</button><div class="row wrap" style="gap:6px"><button class="btn ${u.status === 'blocked' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-action="${u.status === 'blocked' ? 'admin-student-unblock' : 'admin-student-block'}" data-id="${u.id}" data-email="${esc(u.email)}">${u.status === 'blocked' ? '🔓 ' + L('Кушодан', 'Разблокировать') : '🚫 ' + L('Бастан', 'Заблокировать')}</button><button class="btn btn-danger btn-sm" data-action="admin-student-return-free" data-id="${u.id}" data-email="${esc(u.email)}" ${data.premium ? '' : 'disabled'}>${L('Бозгашт ба Free', 'Вернуть на Free')}</button><button class="btn btn-primary btn-sm" data-action="admin-student-premium-from-detail" data-id="${u.id}">✦ ${L('Идора кардани Premium', 'Управлять Premium')}</button></div></div>
+  <div class="card"><div class="profile-head"><div class="avatar lg">${esc((u.name || 'S').trim().charAt(0).toUpperCase())}</div><div class="grow"><h3 style="font-family:var(--display);font-size:18px">${esc(u.name)}</h3><div class="small muted">${esc(u.email)}</div><div class="row mt-1" style="gap:6px"><span class="badge ${u.status === 'blocked' ? 'red' : 'green'}">${u.status === 'blocked' ? L('Ҳисоб баста', 'Аккаунт заблокирован') : L('Ҳисоб фаъол', 'Аккаунт активен')}</span>${statusBadge(sub.status || 'free')}${sub.currentPeriodEnd ? `<span class="badge">${L('То', 'До')}: ${fmtDate(sub.currentPeriodEnd)}</span>` : ''}${data.premium ? `<span class="badge gold">Premium · ${esc(accessLabels[data.accessSource] || data.accessSource || '')}</span>` : ''}</div></div><div class="tiny muted">${L('Бақайдгирӣ', 'Регистрация')}: ${fmtDate(u.createdAt)}${u.lastLoginAt ? `<br>${L('Охирин вуруд', 'Последний вход')}: ${fmtDate(u.lastLoginAt, true)}` : ''}</div></div>
     <div class="kpi-grid mt-3">
       <div class="kpi"><div class="k-label">XP</div><div class="k-value">${data.stats?.xp ?? 0}</div><div class="k-sub">${L('Серия', 'Серия')}: ${data.stats?.streak ?? 0} ${L('рӯз', 'дн')}</div></div>
       <div class="kpi"><div class="k-label">${L('Дарсҳои анҷомёфта', 'Пройдено уроков')}</div><div class="k-value">${p.completedLessons ?? 0}</div><div class="k-sub">${L('Кӯшишҳо', 'Попыток')}: ${p.attempts ?? 0}</div></div>
@@ -1011,6 +1167,9 @@ function adminStudentDetailHTML(data) {
   </div>
   <div class="card mt-3"><div class="card-title"><h3>${L('Пешравии омӯзиш', 'Учебный прогресс')}</h3><span class="pill">${(p.recent || []).length} ${L('дарс', 'уроков')}</span></div>
     ${recent ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Дарс', 'Урок')}</th><th class="num">${L('Беҳтарин', 'Лучший')}</th><th class="num">${L('Кӯшишҳо', 'Попытки')}</th><th>${L('Ҳолат', 'Статус')}</th><th>${L('Навсозӣ', 'Обновлено')}</th></tr></thead><tbody>${recent}</tbody></table></div>` : `<div class="empty">${L('Донишҷӯ ҳоло дарс нагузаштааст.', 'Студент пока не проходил уроки.')}</div>`}
+  </div>
+  <div class="card mt-3"><div class="card-title"><h3>${L('Таърихи грантҳои дастӣ', 'История ручных грантов')}</h3><span class="pill">${(data.grantHistory || []).length}</span></div>
+    ${grantRows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Ҳолат', 'Статус')}</th><th>${L('Нақша', 'План')}</th><th>${L('Давра', 'Период')}</th><th class="num">${L('Рӯзҳо', 'Дней')}</th><th>${L('Комментарий', 'Комментарий')}</th></tr></thead><tbody>${grantRows}</tbody></table></div>` : `<div class="empty">${L('Грантҳои дастӣ нестанд', 'Ручных грантов нет')}</div>`}
   </div>
   <div class="grid-2 mt-3">
     <div class="card"><div class="card-title"><h3>${L('Таърихи обунаҳо', 'История подписок')}</h3></div>${hist ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Провайдер', 'Провайдер')}</th><th>${L('Ҳолат', 'Статус')}</th><th>${L('Давра', 'Период')}</th><th></th></tr></thead><tbody>${hist}</tbody></table></div>` : `<div class="empty">${L('Обуна нест', 'Подписок нет')}</div>`}</div>
@@ -1037,6 +1196,122 @@ function adminPaymentsOwnerHTML({ payments = [], requests = [], requestCounts = 
   </div>
   <div class="card mt-3"><div class="card-title"><h3>${L('Таърихи пардохтҳо', 'История платежей')} · ${payments.length}</h3><div class="row wrap"><select class="input" style="width:auto;padding:7px 10px;font-size:13px" data-change="payment-filter">${payOpts.map(([v, l]) => `<option value="${v}" ${payCur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><a class="btn btn-dark btn-sm" href="/api/admin/export/payments.csv${payCur ? '?status=' + encodeURIComponent(payCur) : ''}" download>⬇ CSV</a></div></div>${paymentsTableHTML(payments)}</div>`;
 }
+function adminSubtabsHTML(tab, items) {
+  const cur = state.adminSub[tab] || items[0][0];
+  return `<div class="row wrap mb-2" style="gap:6px">${items.map(([id, label]) => `<button class="btn ${cur === id ? 'btn-dark' : 'btn-ghost'} btn-sm" data-action="admin-subtab" data-tab="${tab}" data-sub="${id}">${esc(label)}</button>`).join('')}</div>`;
+}
+function grantPremiumFormHTML() {
+  return `<form id="grant-premium-form" class="card">
+    <div class="card-title"><h3>${L('Додани Premium аз рӯи email', 'Выдать Premium по email')}</h3><span class="pill">${L('Дастӣ', 'Вручную')}</span></div>
+    <div class="form-grid">
+      <div class="field"><label for="grant-email">Email ${L('донишҷӯ', 'ученика')} *</label><input class="input" id="grant-email" name="email" type="email" required placeholder="student@example.com" autocomplete="off"></div>
+      <div class="field"><label for="grant-plan">${L('Нақша', 'План')}</label><select class="input" id="grant-plan" name="plan"><option value="Premium">Premium · HSK 1–6</option></select></div>
+      <div class="field"><label for="grant-preset">${L('Суръати интихоб', 'Быстрый срок')}</label><select class="input" id="grant-preset" data-change="grant-preset"><option value="30">1 ${L('моҳ', 'месяц')} (30 ${L('рӯз', 'дней')})</option><option value="90">3 ${L('моҳ', 'месяца')} (90)</option><option value="180">6 ${L('моҳ', 'месяцев')} (180)</option><option value="365">12 ${L('моҳ', 'месяцев')} (365)</option><option value="custom">${L('Суръати дилхоҳ', 'Свой срок')}</option></select></div>
+      <div class="field"><label for="grant-days">${L('Суръат, рӯзҳо', 'Срок, дней')} *</label><input class="input" id="grant-days" name="days" type="number" min="1" max="3650" value="30" required></div>
+      <div class="field full"><label for="grant-note">${L('Комментарий (ихтиёрӣ)', 'Комментарий (необязательно)')}</label><input class="input" id="grant-note" name="note" maxlength="300" placeholder="${L('Масалан: пардохти нақдӣ, шартнома №…', 'Например: оплата наличными, договор №…')}"></div>
+    </div>
+    <div class="row between wrap mt-3"><button class="btn btn-primary" type="submit">✦ ${L('Додани Premium', 'Выдать Premium')}</button><span class="tiny muted" style="max-width:560px">${L('Premium-и дастӣ алоҳида аз обунаҳои пардохтӣ нигоҳ дошта мешавад. Санҷиши пардохтҳо ва webhook онро хомӯш намекунанд.', 'Ручной Premium хранится отдельно от платных подписок. Проверки платежей и webhook его не отключают.')}</span></div>
+  </form>`;
+}
+function adminSubscriptionsTabHTML(data) {
+  const grants = data.grants || []; const sum = data.summary || {};
+  const statusOpts = [['', L('Ҳама', 'Все')], ['active', statusLabel('active')], ['paused', statusLabel('paused')], ['expired', statusLabel('expired')], ['revoked', statusLabel('revoked')]];
+  const rows = grants.map((g) => {
+    const active = g.status === 'active'; const paused = g.status === 'paused';
+    const actions = active ? `<div class="row wrap" style="gap:6px"><button class="btn btn-ghost btn-sm" data-action="admin-grant-action" data-id="${g.id}" data-op="pause">⏸ ${L('Боздоштан', 'Приостановить')}</button><button class="btn btn-ghost btn-sm" data-action="admin-grant-action" data-id="${g.id}" data-op="extend" data-days="30">+30 ${L('рӯз', 'дн')}</button><button class="btn btn-danger btn-sm" data-action="admin-grant-action" data-id="${g.id}" data-op="revoke" data-email="${esc(g.userEmail || '')}">✕ ${L('Бекор кардан', 'Отозвать')}</button><div class="row" style="gap:4px"><input class="input" type="date" data-grant-expiry="${g.id}" value="${esc(String(g.expiresAt || '').slice(0, 10))}" style="max-width:150px;padding:6px 8px;font-size:12px"><button class="btn btn-dark btn-sm" data-action="admin-grant-expiry" data-id="${g.id}">${L('Сана', 'Дата')}</button></div></div>`
+      : paused ? `<div class="row wrap" style="gap:6px"><button class="btn btn-primary btn-sm" data-action="admin-grant-action" data-id="${g.id}" data-op="resume">▶ ${L('Идома', 'Возобновить')}</button><button class="btn btn-ghost btn-sm" data-action="admin-grant-action" data-id="${g.id}" data-op="extend" data-days="30">+30 ${L('рӯз', 'дн')}</button><button class="btn btn-danger btn-sm" data-action="admin-grant-action" data-id="${g.id}" data-op="revoke" data-email="${esc(g.userEmail || '')}">✕ ${L('Бекор кардан', 'Отозвать')}</button></div>` : '—';
+    return `<tr>
+      <td>${esc(g.userName || '')}<span class="sub">${esc(g.userEmail || '')}</span></td>
+      <td>${esc(g.plan || 'Premium')}</td>
+      <td><span class="badge ${statusClass(g.status)}">${esc(statusLabel(g.status))}</span>${g.pausedAt ? `<span class="sub">${L('Боздошт', 'Пауза')}: ${fmtDate(g.pausedAt, true)}</span>` : ''}</td>
+      <td>${g.startsAt ? fmtDate(g.startsAt) : '—'}<span class="sub">${L('Оғоз', 'Начало')}</span></td>
+      <td>${g.expiresAt ? fmtDate(g.expiresAt) : '—'}<span class="sub">${L('Анҷом', 'Окончание')} · ${g.durationDays ?? '—'} ${L('рӯз', 'дн')}</span></td>
+      <td>${g.note ? esc(g.note) : '—'}<span class="sub">${fmtDate(g.createdAt, true)}</span></td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="kpi-grid">
+      <div class="kpi accent"><div class="k-label">${L('Дастии фаъол', 'Активных вручную')}</div><div class="k-value">${sum.active ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">${L('Боздоштшуда', 'Приостановлено')}</div><div class="k-value">${sum.paused ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">${L('Анҷомёфта', 'Истекло')}</div><div class="k-value">${sum.expired ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">${L('Бозхондашуда', 'Отозвано')}</div><div class="k-value">${sum.revoked ?? 0}</div></div>
+    </div>
+    <div class="mt-3">${grantPremiumFormHTML()}</div>
+    <div class="card mt-3"><div class="card-title"><h3>${L('Грантҳои дастии Premium', 'Ручные гранты Premium')} · ${grants.length}</h3><select class="input" style="width:auto;padding:7px 10px;font-size:13px" data-change="admin-grant-status">${statusOpts.map(([v, l]) => `<option value="${v}" ${state.adminGrantStatus === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      ${rows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Донишҷӯ', 'Студент')}</th><th>${L('Нақша', 'План')}</th><th>${L('Ҳолат', 'Статус')}</th><th>${L('Оғоз', 'Начало')}</th><th>${L('Анҷом', 'Окончание')}</th><th>${L('Комментарий', 'Комментарий')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${L('Грантҳо нестанд', 'Грантов нет')}</div>`}
+    </div>
+    ${adminSubscriptionsOwnerHTML({ subscriptions: data.subscriptions || [] })}`;
+}
+function adminPaymentsTabHTML(data) {
+  const sub = state.adminSub.payments || 'history';
+  const tabs = adminSubtabsHTML('payments', [['history', L('Пардохтҳо ва дархостҳо', 'Платежи и заявки')], ['payouts', L('Пардохтҳо ба ҳисоб', 'Выплаты на счёт')]]);
+  return tabs + (sub === 'payouts' ? adminPayoutsHTML(data.payouts || {}) : adminPaymentsOwnerHTML(data));
+}
+function adminLessonsTabHTML(data) {
+  const sub = state.adminSub.lessons || 'lessons';
+  const tabs = adminSubtabsHTML('lessons', [['lessons', L('Идоракунии дарсҳо', 'Управление уроками')], ['vocab', L('Луғат', 'Словарь')]]);
+  return tabs + (sub === 'vocab' ? adminVocabHTML(data) : adminCourseHTML(data));
+}
+function adminLevelsHTML(data) {
+  const cur = data.curriculum || state.adminLevelsCurriculum;
+  const levels = data.levels || []; const t = data.totals || {};
+  const cards = levels.map((l) => `<div class="card mt-3"><div class="card-title"><h3>HSK ${l.level}</h3><span class="pill">${l.lessons} ${L('дарс', 'уроков')} · ${l.words} ${L('калима', 'слов')}</span></div>
+    <div class="kpi-grid">
+      <div class="kpi accent"><div class="k-label">Free / Premium</div><div class="k-value" style="font-size:20px">${l.free} / ${l.premium}</div><div class="k-sub">${L('кушода / пӯшида', 'открыто / закрыто')}</div></div>
+      <div class="kpi"><div class="k-label">${L('Нашр', 'Публикация')}</div><div class="k-value" style="font-size:20px">${l.published} / ${l.hidden}</div><div class="k-sub">${L('нашршуда / пинҳон', 'опубликовано / скрыто')}</div></div>
+      <div class="kpi"><div class="k-label">${L('Донишҷӯёни гузашта', 'Прошли ученики')}</div><div class="k-value">${l.studentsCompleted}</div><div class="k-sub">${l.completions} ${L('дарсҳои анҷомёфта', 'пройденных уроков')}</div></div>
+      <div class="kpi"><div class="k-label">${L('Миёнаи баҳо', 'Средний балл')}</div><div class="k-value">${l.avgScore}%</div></div>
+    </div>
+    <div class="row wrap mt-3" style="gap:6px">
+      <button class="btn btn-ghost btn-sm" data-action="admin-level-access" data-level="${l.level}" data-field="isPremium" data-value="false">🔓 ${L('Ҳамаро ройгон', 'Все бесплатно')}</button>
+      <button class="btn btn-ghost btn-sm" data-action="admin-level-access" data-level="${l.level}" data-field="isPremium" data-value="true">🔒 ${L('Ҳамаро Premium', 'Все Premium')}</button>
+      <button class="btn btn-ghost btn-sm" data-action="admin-level-access" data-level="${l.level}" data-field="isPublished" data-value="true">👁 ${L('Ҳамаро нашр', 'Опубликовать все')}</button>
+      <button class="btn btn-danger btn-sm" data-action="admin-level-access" data-level="${l.level}" data-field="isPublished" data-value="false">🙈 ${L('Ҳамаро пинҳон', 'Скрыть все')}</button>
+    </div></div>`).join('');
+  return `<div class="card"><div class="card-title"><h3>${L('Зинаҳои HSK 1–6', 'Уровни HSK 1–6')}</h3><select class="input" style="width:auto;padding:8px 10px;font-size:13px" data-change="admin-levels-curriculum"><option value="3.0" ${cur === '3.0' ? 'selected' : ''}>HSK 3.0</option><option value="2.0" ${cur === '2.0' ? 'selected' : ''}>HSK 2.0</option></select></div>
+    <p class="small soft">${L('Дастрасиро аз рӯи зина ба таври гурӯҳӣ идора кунед: ройгон/Premium ва нашр/пинҳон. Тағйирот дар ҳамон лаҳза ба база сабт мешаванд ва дар audit log сабт мегарданд.', 'Управляйте доступом по уровню целиком: бесплатно/Premium и опубликован/скрыт. Изменения сразу сохраняются в базе и записываются в audit log.')}</p>
+    <div class="status-list"><div class="status-row"><span class="k">${L('Ҳамагӣ', 'Всего')}</span><span class="v">${t.lessons ?? 0} ${L('дарс', 'уроков')} · ${t.free ?? 0} Free · ${t.premium ?? 0} Premium · ${t.published ?? 0} ${L('нашршуда', 'опубликовано')} · ${t.hidden ?? 0} ${L('пинҳон', 'скрыто')}</span></div></div>
+    <div class="tiny muted mt-2">${L('Статикии docs/ алоҳида аз нав сохта мешавад (npm run build:site).', 'Статическая сборка docs/ пересобирается отдельно (npm run build:site).')}</div></div>${cards}`;
+}
+function analyticsBarsHTML(daily) {
+  const max = Math.max(1, ...daily.map((d) => d.count));
+  return `<div class="chart">${daily.map((d) => `<div class="bar-col" title="${esc(d.date)} · ${d.count}"><div class="bar ${d.count ? '' : 'zero'}" style="height:${d.count ? Math.max(4, Math.round((d.count / max) * 100)) : 2}%"></div><span class="bar-label">${esc(d.date.slice(8, 10) + '.' + d.date.slice(5, 7))}</span></div>`).join('')}</div>`;
+}
+function adminAnalyticsHTML(data) {
+  const s = data.students || {}; const l = data.learning || {}; const f = data.finance || {}; const daily = data.daily || {};
+  const byLevel = (l.byLevel || []).map((x) => `<tr><td><b>HSK ${x.level}</b></td><td class="num">${x.lessons}</td><td class="num">${x.free} / ${x.premium}</td><td class="num">${x.studentsCompleted}</td><td class="num">${x.completions}</td><td class="num">${x.avgScore}%</td></tr>`).join('');
+  const top = (l.topLessons || []).map((x) => `<tr><td><b>HSK ${x.level}</b><span class="sub">${L('Дарси', 'Урок')} ${x.lessonNo}</span></td><td>${esc(x.title?.[state.lang] || x.title?.ru || '')}</td><td class="num">${x.students}</td><td class="num">${x.avgScore}%</td></tr>`).join('');
+  return `<div class="kpi-grid">
+      <div class="kpi accent"><div class="k-label">${L('Ҳама донишҷӯён', 'Всего студентов')}</div><div class="k-value">${s.total ?? 0}</div><div class="k-sub">${L('баста', 'заблокировано')}: ${s.blocked ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">${L('Нав дар 30 рӯз', 'Новых за 30 дней')}</div><div class="k-value">${s.new30 ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">${L('Фаъол дар 7 рӯз', 'Активных за 7 дней')}</div><div class="k-value">${s.active7 ?? 0}</div><div class="k-sub">${L('бо прогресс дар дарсҳо', 'с прогрессом в уроках')}</div></div>
+      <div class="kpi"><div class="k-label">Premium</div><div class="k-value">${s.premium ?? 0}</div><div class="k-sub">${L('пардохтӣ', 'платных')}: ${s.paidPremium ?? 0} · ${L('дастӣ', 'вручную')}: ${s.manualPremium ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">Free</div><div class="k-value">${s.free ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">${L('Табдил ба Premium', 'Конверсия в Premium')}</div><div class="k-value">${s.conversionRate ?? 0}%</div></div>
+      <div class="kpi dark"><div class="k-label">${L('Даромад, ҳама', 'Выручка, всего')}</div><div class="k-value">${money(f.revenueAllCents ?? 0)}</div><div class="k-sub">${f.paymentsAll ?? 0} ${L('пардохт', 'платежей')}</div></div>
+      <div class="kpi"><div class="k-label">${L('Даромад, 30 рӯз', 'Выручка, 30 дней')}</div><div class="k-value">${money(f.revenue30Cents ?? 0)}</div><div class="k-sub">${f.payments30 ?? 0} ${L('пардохт', 'платежей')}</div></div>
+    </div>
+    <div class="kpi-grid mt-3">
+      <div class="kpi"><div class="k-label">${L('Дарсҳои нашршуда', 'Опубликовано уроков')}</div><div class="k-value">${l.publishedLessons ?? 0} / ${l.totalLessons ?? 0}</div></div>
+      <div class="kpi"><div class="k-label">${L('Омӯзандагони фаъол', 'Активных учеников')}</div><div class="k-value">${l.activeLearners ?? 0}</div><div class="k-sub">${l.completedRecords ?? 0} ${L('дарсҳои анҷомёфта', 'пройденных уроков')}</div></div>
+      <div class="kpi"><div class="k-label">${L('Миёнаи баҳо', 'Средний балл')}</div><div class="k-value">${l.averageScore ?? 0}%</div></div>
+    </div>
+    <div class="split mt-3">
+      <div class="card"><div class="card-title"><h3>${L('Бақайдгирӣ · 14 рӯз', 'Регистрации · 14 дней')}</h3><span class="badge">${(daily.registrations || []).reduce((a, d) => a + d.count, 0)}</span></div>${analyticsBarsHTML(daily.registrations || [])}</div>
+      <div class="card"><div class="card-title"><h3>${L('Дарсҳои анҷомшуда · 14 рӯз', 'Пройдено уроков · 14 дней')}</h3><span class="badge">${(daily.completions || []).reduce((a, d) => a + d.count, 0)}</span></div>${analyticsBarsHTML(daily.completions || [])}</div>
+    </div>
+    <div class="card mt-3"><div class="card-title"><h3>${L('Омӯзиш аз рӯи зинаҳо', 'Обучение по уровням')}</h3><span class="pill">HSK ${esc(data.curriculum || '3.0')}</span></div>
+      ${byLevel ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Зина', 'Уровень')}</th><th class="num">${L('Дарсҳо', 'Уроки')}</th><th class="num">Free / Premium</th><th class="num">${L('Донишҷӯён', 'Студенты')}</th><th class="num">${L('Анҷомшуда', 'Пройдено')}</th><th class="num">${L('Миёнаи баҳо', 'Средний балл')}</th></tr></thead><tbody>${byLevel}</tbody></table></div>` : `<div class="empty">${L('Маълумот нест', 'Данных нет')}</div>`}
+    </div>
+    <div class="card mt-3"><div class="card-title"><h3>${L('Машҳуртарин дарсҳо', 'Самые проходимые уроки')}</h3><span class="pill">Top 10</span></div>
+      ${top ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Дарс', 'Урок')}</th><th>${L('Ном', 'Название')}</th><th class="num">${L('Донишҷӯён', 'Студенты')}</th><th class="num">${L('Миёнаи баҳо', 'Средний балл')}</th></tr></thead><tbody>${top}</tbody></table></div>` : `<div class="empty">${L('Ҳоло дарсҳо анҷом нашудаанд', 'Пока нет пройденных уроков')}</div>`}
+    </div>`;
+}
+function adminSettingsTabHTML(data) {
+  const sub = state.adminSub.settings || 'providers';
+  const tabs = adminSubtabsHTML('settings', [['providers', L('Провайдерҳо ва система', 'Провайдеры и система')], ['security', L('Амният ва 2FA', 'Безопасность и 2FA')]]);
+  return tabs + (sub === 'security' ? adminSecurityHTML({ ...data, ...(data.audit || {}) }) : adminProvidersHTML(data));
+}
 function adminSubscriptionsOwnerHTML({ subscriptions = [] }) {
   const rows = subscriptions.map((s) => {
     const activeLike = ['active', 'trialing', 'past_due'].includes(s.status);
@@ -1054,16 +1329,16 @@ function adminSubscriptionsOwnerHTML({ subscriptions = [] }) {
       </div></td>
     </tr>`;
   }).join('');
-  return `<div class="card"><div class="card-title"><h3>${L('Обунаҳо', 'Подписки')} · ${subscriptions.length}</h3><div class="row wrap"><button class="btn btn-dark btn-sm" data-action="admin-run-scheduler">⏱ ${L('Санҷиши анҷоми муҳлат', 'Проверить истечение сроков')}</button><a class="btn btn-ghost btn-sm" href="/api/admin/export/subscriptions.csv" download>⬇ CSV</a></div></div>
-    <p class="small soft mb-2">${L('Premium-и дастӣ худкор дар санаи анҷом мебаста мешавад. Барои донишҷӯони нав ё +30 рӯз бахшдан аз бахши «Донишҷӯён» истифода баред.', 'Ручной Premium автоматически закрывается в дату окончания. Для новых студентов или продления на 30 дней используйте раздел «Студенты».')}</p>
-    ${rows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Донишҷӯ', 'Студент')}</th><th>${L('Провайдер / ID', 'Провайдер / ID')}</th><th>${L('Ҳолат', 'Статус')}</th><th>${L('Оплата', 'Оплата')}</th><th>${L('Давра', 'Период')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>${L('Обунаҳо ҳоло нестанд', 'Подписок пока нет')}</b>${L('Обунаҳо пас аз тасдиқи пардохт ё фаъолсозии дастӣ пайдо мешаванд.', 'Подписки появятся после подтверждения оплаты или ручной активации.')}</div>`}
+  return `<div class="card"><div class="card-title"><h3>${L('Обунаҳои пардохтӣ', 'Платные подписки')} · ${subscriptions.length}</h3><div class="row wrap"><button class="btn btn-dark btn-sm" data-action="admin-run-scheduler">⏱ ${L('Санҷиши анҷоми муҳлат', 'Проверить истечение сроков')}</button><a class="btn btn-ghost btn-sm" href="/api/admin/export/subscriptions.csv" download>⬇ CSV</a></div></div>
+    <p class="small soft mb-2">${L('Ин ҷадвал обунаҳои пардохтиро (Paddle/Alif/кӯҳна) нишон медиҳад. Грантҳои дастии Premium дар ҷадвали боло идора мешаванд ва санҷиши муҳлат онҳоро тағйир намедиҳад.', 'Здесь показаны платные подписки (Paddle/Alif/старые). Ручные гранты Premium управляются в таблице выше, проверка сроков их не меняет.')}</p>
+    ${rows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Донишҷӯ', 'Студент')}</th><th>${L('Провайдер / ID', 'Провайдер / ID')}</th><th>${L('Ҳолат', 'Статус')}</th><th>${L('Оплата', 'Оплата')}</th><th>${L('Давра', 'Период')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>${L('Обунаҳои пардохтӣ ҳоло нестанд', 'Платных подписок пока нет')}</b>${L('Обунаи пардохтӣ пас аз тасдиқи пардохт пайдо мешавад. Грантҳои дастӣ дар ҷадвали боло нишон дода мешаванд.', 'Платная подписка появится после подтверждения оплаты. Ручные гранты показаны в таблице выше.')}</div>`}
   </div>`;
 }
 function courseEditorRow(l, detail) {
   const words = state.lessonWords || [];
   const wordChips = words.length ? words.map((w) => `<span class="word-chip">${esc(w.hanzi)} <small>${esc(w.pinyin)}</small><button type="button" data-action="admin-lesson-word-remove" data-id="${w.id}" aria-label="remove">×</button></span>`).join('') : `<span class="tiny muted">${L('Калимаҳо нестанд', 'Слов пока нет')}</span>`;
   const results = (state.lessonWordResults || []).map((w) => `<div class="row between word-result"><span><b>${esc(w.hanzi)}</b> <span class="small muted">${esc(w.pinyin)} · HSK ${w.level} · ${esc(w.ru || w.en || w.tg || '')}</span></span><button type="button" class="btn btn-ghost btn-sm" data-action="admin-lesson-word-add" data-id="${w.id}" data-hanzi="${esc(w.hanzi)}" data-pinyin="${esc(w.pinyin)}">+ ${L('Илова', 'Добавить')}</button></div>`).join('');
-  return `<tr class="edit-row"><td colspan="6">
+  return `<tr class="edit-row"><td colspan="7">
     <form id="edit-lesson-form" class="edit-grid">
       <div><label>${L('Номи (RU)', 'Название (RU)')}</label><input class="input" name="titleRu" value="${esc(l.title.ru || '')}" maxlength="120"></div>
       <div><label>${L('Номи (TG)', 'Название (TG)')}</label><input class="input" name="titleTg" value="${esc(l.title.tg || '')}" maxlength="120"></div>
@@ -1092,6 +1367,7 @@ function adminCourseHTML(data) {
       <td><b>HSK ${l.level}</b><span class="sub">${L('Блок', 'Блок')} ${l.unitNo} · ${L('Дарс', 'Урок')} ${l.lessonNo}</span></td>
       <td>${esc(l.title[state.lang] || l.title.ru)}<span class="sub">${(l.firstWords || []).map((w) => `${esc(w.hanzi)} ${esc(w.pinyin)}`).join(' · ')}</span></td>
       <td class="num">${l.wordCount}</td>
+      <td class="num">${l.studentsCompleted ?? 0}</td>
       <td>${l.isPremium ? `<span class="badge gold">🔒 Premium</span>` : `<span class="badge green">${L('Ройгон', 'Бесплатно')}</span>`}</td>
       <td><span class="badge ${l.published ? 'green' : ''}">${l.published ? L('Нашршуда', 'Опубликован') : L('Пинҳон', 'Скрыт')}</span></td>
       <td><div class="row wrap" style="gap:6px">
@@ -1119,13 +1395,42 @@ function adminCourseHTML(data) {
       <div class="row" style="gap:6px;align-items:flex-end"><button class="btn btn-primary btn-sm" type="submit">${L('Сохтани дарс', 'Создать урок')}</button><button class="btn btn-ghost btn-sm" type="button" data-action="admin-lesson-new-cancel">${L('Бекор', 'Отмена')}</button></div>
     </form>` : ''}
     <p class="small soft mb-2">${L('Дарсҳои худкор аз рӯи калимаҳо сохта мешаванд (10 калима = 1 дарс). Дарси нав рақами навбатиро мегирад; пас аз сохтан метавонед калимаҳоро илова ё нест кунед.', 'Автоуроки собираются из слов (10 слов = 1 урок). Новый урок получает следующий номер; после создания можно добавлять и удалять слова.')}</p>
-    ${rows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Дарс', 'Урок')}</th><th>${L('Мундариҷа', 'Содержание')}</th><th class="num">${L('Калимаҳо', 'Слов')}</th><th>${L('Дастрасӣ', 'Доступ')}</th><th>${L('Нашр', 'Публикация')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>${L('Дарсҳо нестанд', 'Уроков нет')}</b>${L('Барои HSK 2.0 аввал калимаҳоро ворид кунед ё дарси нав созед.', 'Для HSK 2.0 сначала импортируйте слова или создайте новый урок.')}</div>`}
+    ${rows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Дарс', 'Урок')}</th><th>${L('Мундариҷа', 'Содержание')}</th><th class="num">${L('Калимаҳо', 'Слов')}</th><th class="num">${L('Гузаштанд', 'Прошли')}</th><th>${L('Дастрасӣ', 'Доступ')}</th><th>${L('Нашр', 'Публикация')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>${L('Дарсҳо нестанд', 'Уроков нет')}</b>${L('Барои HSK 2.0 аввал калимаҳоро ворид кунед ё дарси нав созед.', 'Для HSK 2.0 сначала импортируйте слова или создайте новый урок.')}</div>`}
   </div>`;
+}
+function adminTwoFactorHTML(tf = {}) {
+  const a = state.admin2fa || {};
+  const backupCard = a.backupCodes ? `<div class="card mt-3" style="border-color:#d9b88c;background:linear-gradient(135deg,#fffaf1,#fdf2df)"><div class="card-title"><h3>🔑 ${L('Рамзҳои эҳтиётии 2FA', 'Резервные коды 2FA')}</h3><span class="pill">${L('Танҳо як бор нишон дода мешаванд', 'Показываются один раз')}</span></div>
+    <p class="small soft mb-2">${L('Ин рамзҳоро дар ҷои бехатар нигоҳ доред. Ҳар як рамз як бор кор мекунад, агар барномаи аутентификатсия дастрас набошад.', 'Сохраните эти коды в надёжном месте. Каждый код одноразовый и нужен, если нет доступа к приложению-аутентификатору.')}</p>
+    <div class="row wrap" style="gap:8px">${a.backupCodes.map((c) => `<span class="code" style="font-size:14px;padding:5px 9px">${esc(c)}</span>`).join('')}</div>
+    <div class="mt-3"><button class="btn btn-dark btn-sm" data-action="admin-2fa-backup-close">${L('Ман навиштаам', 'Я сохранил коды')}</button></div></div>` : '';
+  let panel;
+  if (tf.enabled) {
+    panel = `<div class="card"><div class="card-title"><h3>🔐 ${L('Дуфакторӣ (2FA)', 'Двухфакторная аутентификация (2FA)')}</h3><span class="badge green">${L('Фаъол', 'Включена')}</span></div>
+      <p class="small soft">${L('Ҳангоми вуруд ба ҳисоби соҳиб пас аз парол рамзи 6-рақама аз барномаи аутентификатсия талаб карда мешавад.', 'При входе в аккаунт владельца после пароля запрашивается 6-значный код из приложения-аутентификатора.')}</p>
+      <div class="status-list mt-2"><div class="status-row"><span class="k">${L('Рамзҳои эҳтиётии боқимонда', 'Резервных кодов осталось')}</span><span class="v">${tf.backupCodesLeft ?? 0}</span></div><div class="status-row"><span class="k">${L('Фаъол шуд', 'Включена')}</span><span class="v">${tf.enabledAt ? fmtDate(tf.enabledAt, true) : '—'}</span></div></div>
+      <div class="mt-3"><button class="btn btn-ghost btn-sm" data-action="admin-2fa-disable-toggle">${a.disableOpen ? L('Пинҳон кардани хомӯшсозӣ', 'Скрыть отключение') : L('Хомӯш кардани 2FA', 'Отключить 2FA')}</button></div>
+      ${a.disableOpen ? `<form id="twofa-disable-form" class="form-grid mt-3"><div class="field"><label for="twofa-disable-password">${L('Рамзи ҳисоб', 'Пароль аккаунта')}</label><input class="input" id="twofa-disable-password" name="password" type="password" autocomplete="current-password" required></div><div class="field"><label for="twofa-disable-code">${L('Рамзи 2FA ё эҳтиётӣ', 'Код 2FA или резервный код')}</label><input class="input" id="twofa-disable-code" name="code" autocomplete="one-time-code" required></div><div class="full"><button class="btn btn-danger" type="submit">${L('Хомӯш кардани 2FA', 'Отключить 2FA')}</button></div></form>` : ''}
+    </div>`;
+  } else if (a.setup) {
+    panel = `<div class="card"><div class="card-title"><h3>🔐 ${L('Танзими 2FA', 'Настройка 2FA')}</h3><span class="badge amber">${L('Интизорӣ', 'Ожидает подтверждения')}</span></div>
+      <p class="small soft">${L('1) Дар барномаи аутентификатсия (Google Authenticator, Authy, 1Password ва ғ.) калиди зеринро ворид кунед. 2) Рамзи 6-рақамаро ворид кунед.', '1) Добавьте ключ ниже в приложение-аутентификатор (Google Authenticator, Authy, 1Password и др.). 2) Введите 6-значный код.')}</p>
+      <div class="field mt-2"><label>${L('Калиди махфӣ (base32)', 'Секретный ключ (base32)')}</label><div class="code" style="font-size:16px;padding:10px;word-break:break-all">${esc(a.setup.secret)}</div></div>
+      <div class="tiny muted mt-2">otpauth: <span class="code">${esc(a.setup.otpauthUrl)}</span></div>
+      <form id="twofa-enable-form" class="row wrap mt-3" style="gap:8px;align-items:flex-end"><div class="field" style="flex:1;min-width:180px"><label for="twofa-enable-code">${L('Рамзи 6-рақама', '6-значный код')}</label><input class="input" id="twofa-enable-code" name="code" inputmode="numeric" maxlength="6" placeholder="123456" required></div><button class="btn btn-primary" type="submit">${L('Фаъол кардан', 'Включить')}</button><button class="btn btn-ghost" type="button" data-action="admin-2fa-setup-cancel">${L('Бекор', 'Отмена')}</button></form>
+    </div>`;
+  } else {
+    panel = `<div class="card"><div class="card-title"><h3>🔐 ${L('Дуфакторӣ (2FA)', 'Двухфакторная аутентификация (2FA)')}</h3><span class="badge amber">${L('Хомӯш', 'Выключена')}</span></div>
+      <p class="small soft">${L('Ҳимояи иловагии ҳисоби соҳиб: рамзи 6-рақама аз барномаи аутентификатсия ҳангоми вуруд. Тавсия дода мешавад.', 'Дополнительная защита аккаунта владельца: 6-значный код из приложения-аутентификатора при входе. Рекомендуется.')}</p>
+      <div class="mt-3"><button class="btn btn-primary" data-action="admin-2fa-setup">🔐 ${L('Танзими 2FA', 'Настроить 2FA')}</button></div>
+    </div>`;
+  }
+  return backupCard + panel;
 }
 function adminSecurityHTML(data) {
   const important = (data.logs || []).filter((l) => /^admin\.|premium\.|payment_request\.|subscription\.(extended|canceled_by_owner|expiry|expired)|auth\.login_failed|settings\.|vocabulary\.(created|deleted)|lesson\.(created|updated|deleted|words)/.test(l.action)).slice(0, 25);
   const logRows = important.map((l) => `<tr><td>${fmtDate(l.createdAt, true)}</td><td>${esc(l.userEmail || 'system')}</td><td><span class="code">${esc(l.action)}</span></td><td>${esc(l.entityType || '')}${l.entityId ? ` #${esc(l.entityId)}` : ''}</td><td class="tiny muted">${l.meta ? esc(JSON.stringify(l.meta).slice(0, 160)) : '—'}</td></tr>`).join('');
-  return `<div class="grid-2">
+  return `${adminTwoFactorHTML(data.twoFactor || {})}<div class="grid-2">
     <div class="card"><div class="card-title"><h3>🔐 ${L('Дастрасӣ танҳо барои соҳиб', 'Доступ только для владельца')}</h3><span class="badge green">${L('Фаъол', 'Активна')}</span></div><ul class="small-list">
       <li>${L('Панели маъмурӣ танҳо ба qnabibullo@gmail.com дастрас аст.', 'Панель администратора доступна только qnabibullo@gmail.com.')}</li>
       <li>${L('Ҳама дархостҳои /api/admin дар сервер тафтиш мешаванд: ҳисоби дигар ҷавоби 403 мегирад.', 'Все запросы /api/admin проверяются на сервере: другой аккаунт получает 403.')}</li>
@@ -1179,7 +1484,7 @@ function adminOverviewHTML({ ov, payments }) {
           <div class="status-row"><span class="k">${L('Баргардонӣ', 'Возвраты')}</span><span class="v">${ov.transactions.refundsCount}</span></div>
           <div class="status-row"><span class="k">${L('Баҳсҳо', 'Споры')}</span><span class="v">${ov.transactions.disputedCount} · ${money(ov.transactions.disputedAmountCents)}</span></div>
         </div></div>
-        <div class="card"><div class="card-title"><h3>${L('Пардохтҳо ба ҳисоби бонкӣ', 'Выплаты на банковский счёт')}</h3><button class="btn btn-ghost btn-sm" data-action="admin-tab" data-tab="payouts">${L('Идора кардан', 'Управлять')} →</button></div><div class="status-list">
+        <div class="card"><div class="card-title"><h3>${L('Пардохтҳо ба ҳисоби бонкӣ', 'Выплаты на банковский счёт')}</h3><button class="btn btn-ghost btn-sm" data-action="admin-tab" data-tab="payments" data-sub="payouts">${L('Идора кардан', 'Управлять')} →</button></div><div class="status-list">
           <div class="status-row"><span class="k">${L('Маблағи умумӣ', 'Всего собрано')}</span><span class="v">${money(ov.payouts.totalGrossCents)}</span></div>
           <div class="status-row"><span class="k">${L('Комиссияҳо', 'Комиссии')}</span><span class="v">${money(ov.payouts.totalFeesCents)}</span></div>
           <div class="status-row"><span class="k">${L('Ба ҳисоб ворид шуд', 'Зачислено нетто')}</span><span class="v">${money(ov.payouts.totalNetCents)}</span></div>
@@ -1189,7 +1494,7 @@ function adminOverviewHTML({ ov, payments }) {
     </div>
     <div class="card mt-3"><div class="card-title"><h3>${L('Ҳисоботҳо', 'Отчёты')}</h3><span class="tiny muted">CSV · UTF-8</span></div><div class="row wrap"><a class="btn btn-dark btn-sm" href="/api/admin/export/payments.csv" download>⬇ ${L('Ҳисоботи пардохтҳо', 'Отчёт по платежам')}</a><a class="btn btn-ghost btn-sm" href="/api/admin/export/subscriptions.csv" download>⬇ ${L('Ҳисоботи обунаҳо', 'Отчёт по подпискам')}</a><a class="btn btn-ghost btn-sm" href="/api/admin/export/payouts.csv" download>⬇ ${L('Ҳисоботи пардохтҳои бонкӣ', 'Отчёт по выплатам')}</a></div></div>
     <div class="card mt-3"><div class="card-title"><h3>${L('Пардохтҳои охирин', 'Последние платежи')}</h3><button class="btn btn-ghost btn-sm" data-action="admin-tab" data-tab="payments">${L('Ҳама', 'Все')} →</button></div>${paymentsTableHTML(payments.slice(0, 8))}</div>
-    <div class="card mt-3"><div class="card-title"><h3>${L('Ҳолати интегратсияҳо', 'Статус интеграций')}</h3><button class="btn btn-ghost btn-sm" data-action="admin-tab" data-tab="providers">${L('Танзимот', 'Настройки')} →</button></div><div class="status-list">
+    <div class="card mt-3"><div class="card-title"><h3>${L('Ҳолати интегратсияҳо', 'Статус интеграций')}</h3><button class="btn btn-ghost btn-sm" data-action="admin-tab" data-tab="settings" data-sub="providers">${L('Танзимот', 'Настройки')} →</button></div><div class="status-list">
       <div class="status-row"><span class="k">Paddle Billing</span><span class="v">${providers.paddle?.configured ? `✓ ${L('Тайёр', 'Готов')} · ${providers.paddle.environment}` : L('Интизори танзим', 'Ожидает настройки')}</span></div>
       <div class="status-row"><span class="k">Alif Acquiring</span><span class="v">${providers.alif?.configured ? `${L('Калидҳо ворид шудаанд', 'Ключи указаны')} · ${providers.alif.environment}` : L('Интизори танзим', 'Ожидает настройки')} · ${L('такрорӣ ғайрифаъол', 'recurring выключен')}</span></div>
     </div></div>`;
@@ -1558,7 +1863,19 @@ async function handleAdminAction(action, el) {
     catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
     return true;
   }
-  if (action === 'admin-tab') { state.adminTab = el.dataset.tab; state.editWord = null; state.editWordDraft = null; state.adminMsg = null; state.adminStudentView = null; state.adminPremiumFor = null; state.lessonEdit = null; state.lessonWordsFor = null; state.lessonWordResults = []; state.newLessonOpen = false; state.newWordOpen = false; await render(); return true; }
+  if (action === 'admin-tab') {
+    state.adminTab = el.dataset.tab;
+    if (el.dataset.sub) state.adminSub[el.dataset.tab] = el.dataset.sub;
+    state.editWord = null; state.editWordDraft = null; state.adminMsg = null; state.adminStudentView = null; state.adminPremiumFor = null; state.lessonEdit = null; state.lessonWordsFor = null; state.lessonWordResults = []; state.newLessonOpen = false; state.newWordOpen = false;
+    state.admin2fa = state.admin2fa || { setup: null, backupCodes: null, disableOpen: false }; state.admin2fa.disableOpen = false;
+    await render(); return true;
+  }
+  if (action === 'admin-subtab') {
+    state.adminSub[el.dataset.tab] = el.dataset.sub;
+    state.editWord = null; state.editWordDraft = null; state.lessonEdit = null; state.lessonWordsFor = null; state.lessonWordResults = []; state.newLessonOpen = false; state.newWordOpen = false;
+    if (el.dataset.tab === 'settings') { state.admin2fa.setup = null; state.admin2fa.backupCodes = null; state.admin2fa.disableOpen = false; }
+    await render(); return true;
+  }
   if (action === 'admin-student-open') { const id = Number(el.dataset.id); state.adminPremiumFor = state.adminPremiumFor === id ? null : id; await render({ keepScroll: true }); return true; }
   if (action === 'admin-student-view') { state.adminStudentView = Number(el.dataset.id); state.adminPremiumFor = null; await render(); return true; }
   if (action === 'admin-student-back') { state.adminStudentView = null; await render(); return true; }
@@ -1566,9 +1883,11 @@ async function handleAdminAction(action, el) {
   if (action === 'admin-student-activate' || action === 'admin-student-deactivate' || action === 'admin-student-set-expiry') {
     const id = Number(el.dataset.id);
     let body;
-    if (action === 'admin-student-activate') body = { action: 'activate', days: 30 };
-    else if (action === 'admin-student-deactivate') {
-      if (!window.confirm(L('Premium-ро фавран хомӯш кунед? Дастрасӣ ба донишҷӯ фавран баста мешавад.', 'Отключить Premium сейчас? Доступ студента закроется сразу.'))) return true;
+    if (action === 'admin-student-activate') {
+      const daysInput = document.querySelector(`[data-student-days="${id}"]`);
+      body = { action: 'activate', days: Math.max(1, Math.min(3650, Number(daysInput?.value) || 30)) };
+    } else if (action === 'admin-student-deactivate') {
+      if (!window.confirm(L('Гранти дастии Premium-ро бозхонед? Обунаи пардохтӣ тағйир намеёбад.', 'Отозвать ручной Premium? Платная подписка не изменится.'))) return true;
       body = { action: 'deactivate' };
     } else {
       const input = document.querySelector(`[data-student-expiry="${id}"]`);
@@ -1585,6 +1904,59 @@ async function handleAdminAction(action, el) {
     } catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
     return true;
   }
+  if (action === 'admin-student-block' || action === 'admin-student-unblock') {
+    const id = Number(el.dataset.id); const block = action === 'admin-student-block';
+    if (block && !window.confirm(L('Ҳисобро баст кунед? Донишҷӯ фавран аз ҳама дастгоҳҳо баромада мешавад ва ворид шуда наметавонад.', 'Заблокировать аккаунт? Студент сразу выйдет со всех устройств и не сможет войти.'))) return true;
+    el.disabled = true;
+    try { await api('/api/admin/students/' + id + '/status', { method: 'POST', body: { status: block ? 'blocked' : 'active' } }); toast(block ? L('Ҳисоб баста шуд.', 'Аккаунт заблокирован.') : L('Ҳисоб кушода шуд.', 'Аккаунт разблокирован.'), 'success'); await render({ keepScroll: true }); }
+    catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-student-return-free') {
+    const id = Number(el.dataset.id); const email = el.dataset.email || '';
+    if (!window.confirm(`${L('Ҳисобро ба Free баргардонед?', 'Вернуть аккаунт на Free?')} ${email}\n${L('Ҳама грантҳои дастӣ бозхонда мешаванд ва обунаҳои фаъол (аз ҷумла Paddle) бекор мешаванд.', 'Все ручные гранты будут отозваны, а активные подписки (включая Paddle) отменены.')}`)) return true;
+    el.disabled = true;
+    try { const res = await api('/api/admin/students/' + id + '/return-to-free', { method: 'POST' }); toast(`${L('Бозгашт ба Free иҷро шуд', 'Возврат на Free выполнен')}: ${L('грантҳо', 'грантов')} ${res.revokedGrants ?? 0}, ${L('обунаҳо', 'подписок')} ${res.canceledSubscriptions ?? 0}`, 'success'); state.adminStudentView = null; await render({ keepScroll: true }); }
+    catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-grant-action') {
+    const id = Number(el.dataset.id); const op = el.dataset.op || '';
+    if (op === 'revoke' && !window.confirm(`${L('Гранти дастии Premium-ро бозхонед?', 'Отозвать ручной Premium?')} ${el.dataset.email || ''}`)) return true;
+    el.disabled = true;
+    try { await api('/api/admin/grants/' + id + '/action', { method: 'POST', body: { action: op, days: Number(el.dataset.days) || 30 } }); toast(op === 'pause' ? L('Premium боздошт шуд.', 'Premium приостановлен.') : op === 'resume' ? L('Premium идома ёфт.', 'Premium возобновлён.') : op === 'extend' ? L('Суръати Premium дароз карда шуд.', 'Срок Premium продлён.') : L('Грант бозхонда шуд.', 'Грант отозван.'), 'success'); await render({ keepScroll: true }); }
+    catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-grant-expiry') {
+    const id = Number(el.dataset.id); const input = document.querySelector(`[data-grant-expiry="${id}"]`); const value = input?.value || '';
+    if (!value) { toast(L('Санаро интихоб кунед.', 'Выберите дату.'), 'error'); return true; }
+    el.disabled = true;
+    try { await api('/api/admin/grants/' + id + '/action', { method: 'POST', body: { action: 'set-expiry', expiresAt: value } }); toast(L('Санаи анҷоми Premium навсозӣ шуд.', 'Дата окончания Premium обновлена.'), 'success'); await render({ keepScroll: true }); }
+    catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-level-access') {
+    const level = Number(el.dataset.level); const field = el.dataset.field; const value = el.dataset.value === 'true';
+    if (field === 'isPublished' && !value && !window.confirm(`${L('Ҳама дарсҳои HSK', 'Все уроки HSK')} ${level} ${L('пинҳон карда шаванд?', 'будут скрыты?')}`)) return true;
+    if (field === 'isPremium' && value && !window.confirm(`${L('Ҳама дарсҳои HSK', 'Все уроки HSK')} ${level} ${L('Premium карда шаванд?', 'станут Premium?')}`)) return true;
+    el.disabled = true;
+    try {
+      const body = { curriculum: state.adminLevelsCurriculum, [field]: value };
+      const res = await api('/api/admin/levels/' + level + '/access', { method: 'PUT', body });
+      toast(`${L('HSK', 'HSK')} ${level}: ${L('навсозӣ шуд', 'обновлено')} ${res.updated} ${L('дарс', 'уроков')}`, 'success'); await render({ keepScroll: true });
+    } catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-2fa-setup') {
+    el.disabled = true;
+    try { const res = await api('/api/admin/security/2fa/setup', { method: 'POST', body: {} }); state.admin2fa = { setup: res, backupCodes: null, disableOpen: false }; await render({ keepScroll: true }); }
+    catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-2fa-setup-cancel') { state.admin2fa.setup = null; await render({ keepScroll: true }); return true; }
+  if (action === 'admin-2fa-backup-close') { state.admin2fa.backupCodes = null; await render({ keepScroll: true }); return true; }
+  if (action === 'admin-2fa-disable-toggle') { state.admin2fa.disableOpen = !state.admin2fa.disableOpen; await render({ keepScroll: true }); return true; }
   if (action === 'admin-request-approve') {
     const id = Number(el.dataset.id);
     if (!window.confirm(L('Пардохтро тасдиқ кунед? Premium барои 30 рӯз фаъол мешавад ва пардохт дар таърих сабт мегардад.', 'Подтвердить платёж? Premium активируется на 30 дней, платёж запишется в историю.'))) return true;
@@ -1687,6 +2059,26 @@ async function handleAdminAction(action, el) {
   return false;
 }
 
+/* ---------- password reset actions ---------- */
+async function requestResetCode(email, isResend = false) {
+  if (state.authBusy) return;
+  const clean = String(email || '').trim().toLowerCase();
+  if (state.reset && state.reset.step === 1) state.reset.email = clean;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) { state.authError = errMsg({ code: 'INVALID_EMAIL' }); renderAuth(); return; }
+  state.authBusy = true; state.authError = '';
+  updateResetTimerUI();
+  try {
+    const res = await api('/api/auth/password-reset/request', { method: 'POST', body: { email: clean } });
+    const now = Date.now();
+    state.authBusy = false;
+    state.reset = { step: 2, email: clean, expiresAt: now + (Number(res.expiresIn) || 600) * 1000, resendAt: now + (Number(res.resendAfter) || 60) * 1000 };
+    renderAuth();
+    if (isResend) toast(L('Рамзи нав фиристода шуд.', 'Новый код отправлен.'), 'success');
+  } catch (error) {
+    state.authBusy = false; state.authError = errMsg(error); renderAuth();
+  }
+}
+
 /* ---------- event listeners ---------- */
 async function onClick(e) {
   const el = e.target.closest('[data-action]'); if (!el || el.disabled) return;
@@ -1694,12 +2086,17 @@ async function onClick(e) {
   try {
     if (await handleAdminAction(action, el)) return;
     if (action === 'lang') { await setLang(el.dataset.lang); return; }
-    if (action === 'auth-tab') { state.authMode = el.dataset.mode === 'register' ? 'register' : 'login'; state.authError = ''; await render(); return; }
+    if (action === 'auth-tab') { state.authMode = el.dataset.mode === 'register' ? 'register' : 'login'; state.authError = ''; state.twoFactor = null; state.reset = null; await render(); return; }
+    if (action === 'twofa-cancel') { state.twoFactor = null; state.authError = ''; state.authBusy = false; renderAuth(); return; }
+    if (action === 'forgot-open') { state.reset = { step: 1, email: state.loginEmail || '' }; state.authError = ''; state.authBusy = false; state.twoFactor = null; renderAuth(); return; }
+    if (action === 'reset-back-login' || action === 'reset-to-login') { state.reset = null; stopResetTimer(); state.authMode = 'login'; state.authError = ''; state.authBusy = false; renderAuth(); return; }
+    if (action === 'reset-change-email') { const email = state.reset?.email || ''; state.reset = { step: 1, email }; state.authError = ''; state.authBusy = false; renderAuth(); return; }
+    if (action === 'reset-resend') { await requestResetCode(state.reset?.email || '', true); return; }
     if (action === 'logout') {
       try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
       state.me = null; state.lesson = null; state.options = null; state.checkoutConsent = false; state.checkoutMethod = null; state.checkoutError = ''; state.checkoutBusy = false;
       state.vocab = { level: '', search: '', page: 1, limit: 10, rows: [], total: 0, pages: 1, loading: false, error: null };
-      state.adminTab = 'overview'; state.adminData = null; state.editWord = null; state.editWordDraft = null; state.importResult = null; state.payoutResult = null;
+      state.adminTab = 'overview'; state.adminData = null; state.adminSub = { lessons: 'lessons', payments: 'history', settings: 'providers' }; state.admin2fa = { setup: null, backupCodes: null, disableOpen: false }; state.twoFactor = null; state.reset = null; stopResetTimer(); state.loginEmail = ''; state.authBusy = false; state.editWord = null; state.editWordDraft = null; state.importResult = null; state.payoutResult = null;
       history.replaceState(null, '', location.pathname); state.authMode = 'login'; renderAuth(); toast(L('Шумо аз ҳисоб баромадед.', 'Вы вышли из аккаунта.')); return;
     }
     if (action === 'start-level') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
@@ -1743,6 +2140,11 @@ async function onChange(e) {
     else if (ch === 'import-level') { state.importLevel = Number(el.value) || 1; }
     else if (ch === 'admin-lessons-curriculum') { state.adminLessonFilter.curriculum = el.value === '2.0' ? '2.0' : '3.0'; await render(); }
     else if (ch === 'admin-lessons-level') { state.adminLessonFilter.level = el.value; await render(); }
+    else if (ch === 'admin-student-filter') { state.adminStudentFilter = el.value || 'all'; state.adminPremiumFor = null; await render({ keepScroll: true }); }
+    else if (ch === 'admin-grant-status') { state.adminGrantStatus = el.value || ''; await render({ keepScroll: true }); }
+    else if (ch === 'grant-preset') { if (el.value !== 'custom') { const d = document.getElementById('grant-days'); if (d) d.value = el.value; } }
+    else if (ch === 'admin-levels-curriculum') { state.adminLevelsCurriculum = el.value === '2.0' ? '2.0' : '3.0'; await render({ keepScroll: true }); }
+    else if (ch === 'admin-analytics-curriculum') { state.adminAnalyticsCurriculum = el.value === '2.0' ? '2.0' : '3.0'; await render({ keepScroll: true }); }
   } catch (error) { toast(errMsg(error), 'error'); }
 }
 function onInput(e) {
@@ -1754,6 +2156,8 @@ function onInput(e) {
     if (!state.editWordDraft) state.editWordDraft = {}; state.editWordDraft[el.dataset.editField] = el.value;
   } else if (el.dataset.studentExpiry) {
     state.adminExpiryDraft[el.dataset.studentExpiry] = el.value;
+  } else if (el.id === 'reset-new-password') {
+    const box = document.querySelector('[data-pw-strength]'); if (box) box.outerHTML = pwStrengthHTML(el.value);
   } else if (el.id === 'lesson-word-search') {
     state.lessonWordSearch = el.value;
   }
@@ -1761,6 +2165,54 @@ function onInput(e) {
 async function onSubmit(e) {
   const form = e.target; if (!form || !form.id) return;
   const id = form.id;
+  if (id === 'reset-email-form') {
+    e.preventDefault(); if (state.authBusy) return;
+    await requestResetCode(String(new FormData(form).get('email') || '').trim(), false); return;
+  }
+  if (id === 'reset-code-form') {
+    e.preventDefault(); if (state.authBusy) return;
+    const r = state.reset; if (!r || r.step !== 2) return;
+    const code = String(new FormData(form).get('code') || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(code)) { state.authError = L('Рамзи 6-рақамаро ворид кунед.', 'Введите 6-значный код.'); renderAuth(); return; }
+    state.authBusy = true; state.authError = ''; updateResetTimerUI();
+    try {
+      const res = await api('/api/auth/password-reset/verify', { method: 'POST', body: { email: r.email, code } });
+      state.authBusy = false;
+      state.reset = { step: 3, email: r.email, resetToken: res.resetToken, tokenExpiresAt: Date.now() + (Number(res.expiresIn) || 600) * 1000 };
+      renderAuth();
+    } catch (error) { state.authBusy = false; state.authError = errMsg(error); renderAuth(); }
+    return;
+  }
+  if (id === 'reset-password-form') {
+    e.preventDefault(); if (state.authBusy) return;
+    const r = state.reset; if (!r || r.step !== 3) return;
+    const fd = new FormData(form); const password = String(fd.get('password') || ''); const confirm = String(fd.get('confirmPassword') || '');
+    if (password.length < 8) { state.authError = L('Рамз бояд ҳадди ақал 8 аломат дошта бошад.', 'Пароль должен быть не короче 8 символов.'); renderAuth(); return; }
+    if (password !== confirm) { state.authError = L('Рамзҳо мувофиқат намекунанд.', 'Пароли не совпадают.'); renderAuth(); return; }
+    state.authBusy = true; state.authError = ''; updateResetTimerUI();
+    try {
+      await api('/api/auth/password-reset/confirm', { method: 'POST', body: { resetToken: r.resetToken, password } });
+      state.authBusy = false; state.loginEmail = r.email;
+      state.reset = { step: 4, email: r.email };
+      stopResetTimer(); renderAuth();
+    } catch (error) { state.authBusy = false; state.authError = errMsg(error); renderAuth(); }
+    return;
+  }
+  if (id === 'twofa-form') {
+    e.preventDefault(); if (state.authBusy || !state.twoFactor) return;
+    const code = String(new FormData(form).get('code') || '').trim();
+    if (!code) { state.authError = L('Рамзи 2FA-ро ворид кунед.', 'Введите код 2FA.'); renderAuth(); return; }
+    state.authBusy = true; state.authError = '';
+    const btn = form.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = L('Санҷем…', 'Проверяем…'); }
+    try {
+      const data = await api('/api/auth/2fa', { method: 'POST', body: { challengeToken: state.twoFactor.token, code } });
+      state.me = data; state.twoFactor = null; state.reset = null; stopResetTimer(); state.loginEmail = ''; state.authBusy = false; state.authError = '';
+      if (!localStorage.getItem('bao_lang')) { state.lang = data.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
+      toast(L('Хуш омадед!', 'С возвращением!') + ' 🎉', 'success');
+      if (location.hash && location.hash !== '#/' && location.hash !== '#/login') await render(); else navigate('#/home');
+    } catch (error) { state.authBusy = false; state.authError = errMsg(error); renderAuth(); }
+    return;
+  }
   if (id === 'login-form' || id === 'register-form') {
     e.preventDefault(); if (state.authBusy) return;
     const fd = new FormData(form); const email = String(fd.get('email') || '').trim(); const password = String(fd.get('password') || '');
@@ -1771,7 +2223,11 @@ async function onSubmit(e) {
       const data = id === 'login-form'
         ? await api('/api/auth/login', { method: 'POST', body: { email, password } })
         : await api('/api/auth/register', { method: 'POST', body: { email, password, name: String(fd.get('name') || ''), preferredLang: state.lang } });
-      state.me = data; state.authBusy = false; state.authError = '';
+      if (data && data.twoFactorRequired) {
+        state.twoFactor = { token: data.challengeToken }; state.authBusy = false; state.authError = '';
+        renderAuth(); return;
+      }
+      state.me = data; state.authBusy = false; state.authError = ''; state.reset = null; stopResetTimer(); state.loginEmail = '';
       if (!localStorage.getItem('bao_lang')) { state.lang = data.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
       toast((id === 'login-form' ? L('Хуш омадед!', 'С возвращением!') : L('Ҳисоб сохта шуд.', 'Аккаунт создан.')) + ' 🎉', 'success');
       if (location.hash && location.hash !== '#/' && location.hash !== '#/login') await render(); else navigate('#/home');
@@ -1812,6 +2268,31 @@ async function onSubmit(e) {
       return;
     }
     if (id === 'admin-student-search-form') { e.preventDefault(); state.adminStudentSearch = String(document.getElementById('admin-student-search')?.value || '').trim(); state.adminStudentView = null; state.adminPremiumFor = null; await render(); return; }
+    if (id === 'grant-premium-form') {
+      e.preventDefault(); const fd = new FormData(form);
+      const body = { email: String(fd.get('email') || '').trim(), plan: String(fd.get('plan') || 'Premium'), days: Number(fd.get('days')) || 30, note: String(fd.get('note') || '') };
+      if (!body.email) { toast(L('Почтаи донишҷӯро ворид кунед.', 'Введите email ученика.'), 'error'); return; }
+      const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      try {
+        const res = await api('/api/admin/grants', { method: 'POST', body });
+        toast(`${L('Premium дода шуд', 'Premium выдан')}: ${body.email} · ${L('то', 'до')} ${fmtDate(res.expiresAt)}`, 'success');
+        await render({ keepScroll: true });
+      } catch (error) { toast(errMsg(error), 'error'); if (btn) btn.disabled = false; }
+      return;
+    }
+    if (id === 'twofa-enable-form') {
+      e.preventDefault(); const code = String(new FormData(form).get('code') || '').replace(/\s+/g, '');
+      const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      try { const res = await api('/api/admin/security/2fa/enable', { method: 'POST', body: { code } }); state.admin2fa = { setup: null, backupCodes: res.backupCodes || [], disableOpen: false }; toast(L('2FA фаъол шуд. Рамзҳои эҳтиётиро нигоҳ доред.', '2FA включена. Сохраните резервные коды.'), 'success'); await render({ keepScroll: true }); }
+      catch (error) { toast(errMsg(error), 'error'); if (btn) btn.disabled = false; }
+      return;
+    }
+    if (id === 'twofa-disable-form') {
+      e.preventDefault(); const fd = new FormData(form); const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      try { await api('/api/admin/security/2fa/disable', { method: 'POST', body: { password: String(fd.get('password') || ''), code: String(fd.get('code') || '') } }); state.admin2fa = { setup: null, backupCodes: null, disableOpen: false }; toast(L('2FA хомӯш карда шуд.', '2FA отключена.'), 'success'); await render({ keepScroll: true }); }
+      catch (error) { toast(errMsg(error), 'error'); if (btn) btn.disabled = false; }
+      return;
+    }
     if (id === 'new-word-form') {
       e.preventDefault(); const fd = new FormData(form); const body = {};
       for (const key of ['curriculum', 'level', 'hanzi', 'pinyin', 'pinyin_numbered', 'ru', 'tg', 'en', 'pos', 'category', 'audio_url', 'example_zh', 'example_pinyin', 'example_ru', 'example_tg', 'example_en']) body[key] = String(fd.get(key) || '');
@@ -1889,6 +2370,8 @@ async function init() {
     if (!localStorage.getItem('bao_lang')) { state.lang = state.me.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
     const params = new URLSearchParams(location.search);
     if (params.get('checkout') === 'return') { history.replaceState(null, '', '/#/premium'); afterCheckout = true; }
+  } else if (new URLSearchParams(location.search).get('forgot') === '1') {
+    state.reset = { step: 1, email: '' }; state.authError = '';
   }
   await render();
   if (afterCheckout) {

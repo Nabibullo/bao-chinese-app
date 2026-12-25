@@ -250,7 +250,61 @@ CREATE TABLE IF NOT EXISTS payment_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_payment_requests_user ON payment_requests(user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_payment_requests_status ON payment_requests(status, id DESC);
+CREATE TABLE IF NOT EXISTS manual_grants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan TEXT NOT NULL DEFAULT 'Premium',
+  status TEXT NOT NULL DEFAULT 'active',
+  starts_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  paused_at TEXT,
+  duration_days INTEGER,
+  granted_by INTEGER,
+  note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_manual_grants_user ON manual_grants(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_manual_grants_status ON manual_grants(status, expires_at);
+CREATE TABLE IF NOT EXISTS login_challenges (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS password_reset_codes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 5,
+  used_at TEXT,
+  reset_token_hash TEXT,
+  reset_expires_at TEXT,
+  reset_used_at TEXT,
+  request_ip TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_codes(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_password_reset_token ON password_reset_codes(reset_token_hash);
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email_hash TEXT NOT NULL,
+  ip TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_requests_email ON password_reset_requests(email_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_password_reset_requests_ip ON password_reset_requests(ip, created_at);
 `);
+// Non-destructive migration: owner manual Premium grants live separately from paid subscriptions.
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'status')) {
+  db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
+}
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'last_login_at')) {
+  db.exec('ALTER TABLE users ADD COLUMN last_login_at TEXT');
+}
 // Non-destructive migration: custom lessons created by the owner are not rebuilt by auto-generation.
 if (!db.prepare('PRAGMA table_info(lessons)').all().some((c) => c.name === 'is_custom')) {
   db.exec('ALTER TABLE lessons ADD COLUMN is_custom INTEGER NOT NULL DEFAULT 0');
@@ -298,11 +352,13 @@ export const DEFAULT_SETTINGS = {
   },
   'billing.retry_policy': { max_attempts: 3, intervals_hours: [24, 72, 168] },
   'business.profile': { legal_name: '', bank_name: '', bank_account_last4: '', support_email: '' },
+  // Owner two-factor authentication (TOTP, RFC 6238). Secret and backup codes are stored encrypted.
+  'security.owner_2fa': { enabled: false, secret: '', pending_secret: '', backup_codes: [], enabled_at: null },
   // Development free mode: default ON. Set free_mode to false to restore paid Premium access.
   'platform.access': { free_mode: true },
 };
 const SECRET_FIELDS = { 'provider.alif': ['password'], 'provider.paddle': ['api_key', 'webhook_secret'] };
-const ENCRYPTED_KEYS = new Set(['provider.alif', 'provider.paddle']);
+const ENCRYPTED_KEYS = new Set(['provider.alif', 'provider.paddle', 'security.owner_2fa']);
 
 export function getSetting(key) {
   const row = db.prepare('SELECT value, encrypted FROM settings WHERE key = ?').get(key);
@@ -379,13 +435,15 @@ export function verifyPassword(password, stored) {
 }
 export function publicUser(row) {
   if (!row) return null;
-  return { id: row.id, email: row.email, name: row.name, role: row.role, preferredLang: row.preferred_lang, createdAt: row.created_at };
+  return { id: row.id, email: row.email, name: row.name, role: row.role, status: row.status || 'active', preferredLang: row.preferred_lang, createdAt: row.created_at, lastLoginAt: row.last_login_at || null };
 }
 export function createUser({ email, password, name, role = 'student', preferredLang = 'tg' }) {
   const normalized = String(email).trim().toLowerCase();
   const hash = hashPassword(password);
+  // Role is decided on the server only. The owner email always gets admin, every other account is a student.
+  const safeRole = normalized === OWNER_EMAIL ? 'admin' : 'student';
   const info = db.prepare('INSERT INTO users (email, password_hash, name, role, preferred_lang, created_at) VALUES (?,?,?,?,?,?)')
-    .run(normalized, hash, String(name).trim().slice(0, 60) || 'Student', role, preferredLang === 'ru' ? 'ru' : 'tg', nowIso());
+    .run(normalized, hash, String(name).trim().slice(0, 60) || 'Student', safeRole, preferredLang === 'ru' ? 'ru' : 'tg', nowIso());
   const id = Number(info.lastInsertRowid);
   db.prepare('INSERT INTO user_stats (user_id, xp, streak, daily_xp, daily_date) VALUES (?,0,0,0,?)').run(id, todayKey());
   return publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
@@ -404,7 +462,11 @@ export function sha256(text) { return crypto.createHash('sha256').update(text).d
 export function getUserBySession(token) {
   if (!token) return null;
   const row = db.prepare(`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`).get(sha256(token), nowIso());
-  return row || null;
+  if (!row || (row.status && row.status !== 'active')) return null;
+  return row;
+}
+export function deleteUserSessions(userId) {
+  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
 }
 export function deleteSession(token) {
   if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token));
@@ -422,6 +484,133 @@ export function updateUser(userId, fields) {
   }
   db.prepare('UPDATE users SET name = ?, preferred_lang = ?, password_hash = ? WHERE id = ?').run(name, preferredLang, passwordHash, userId);
   return { user: publicUser(getUserById(userId)) };
+}
+
+/* ---------- password recovery (email verification code) ---------- */
+export const RESET_CODE_TTL_MS = 10 * 60 * 1000;
+export const RESET_TOKEN_TTL_MS = 10 * 60 * 1000;
+const RESET_CODE_MAX_ATTEMPTS = 5;
+const RESET_RESEND_COOLDOWN_MS = 60 * 1000;
+const RESET_EMAIL_LIMIT = 5;
+const RESET_EMAIL_WINDOW_MS = 15 * 60 * 1000;
+const RESET_IP_LIMIT = 20;
+const RESET_REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+function hashResetCode(code, saltHex = null) {
+  const salt = saltHex ? Buffer.from(saltHex, 'hex') : crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(code), salt, 32);
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+function verifyResetCodeHash(code, stored) {
+  try {
+    const [scheme, saltHex, hashHex] = String(stored).split('$');
+    if (scheme !== 'scrypt' || !saltHex || !hashHex) return false;
+    const expected = Buffer.from(hashHex, 'hex');
+    const actual = crypto.scryptSync(String(code), Buffer.from(saltHex, 'hex'), expected.length);
+    return crypto.timingSafeEqual(expected, actual);
+  } catch { return false; }
+}
+function resetEmailHash(email) {
+  return sha256(`bao-password-reset:${String(email || '').trim().toLowerCase()}`);
+}
+export function isPasswordResetEligible(user) {
+  return Boolean(user && !isOwner(user) && (user.status || 'active') === 'active');
+}
+
+/* Persistent throttle for every email (registered or not), so responses cannot reveal an account. */
+export function passwordResetRequestGate(email, ip = null) {
+  const clean = String(email || '').trim().toLowerCase();
+  const emailHash = resetEmailHash(clean);
+  const now = Date.now();
+  const nowS = new Date(now).toISOString();
+  db.prepare('DELETE FROM password_reset_requests WHERE created_at < ?').run(new Date(now - RESET_REQUEST_RETENTION_MS).toISOString());
+  const last = db.prepare('SELECT created_at FROM password_reset_requests WHERE email_hash = ? ORDER BY id DESC LIMIT 1').get(emailHash);
+  if (last) {
+    const remaining = RESET_RESEND_COOLDOWN_MS - (now - new Date(last.created_at).getTime());
+    if (remaining > 0) return { ok: false, retryAfter: Math.ceil(remaining / 1000) };
+  }
+  const emailWindowStart = new Date(now - RESET_EMAIL_WINDOW_MS).toISOString();
+  const emailCount = db.prepare('SELECT COUNT(*) AS n FROM password_reset_requests WHERE email_hash = ? AND created_at >= ?').get(emailHash, emailWindowStart).n;
+  if (emailCount >= RESET_EMAIL_LIMIT) return { ok: false, retryAfter: Math.ceil(RESET_EMAIL_WINDOW_MS / 1000) };
+  if (ip) {
+    const ipCount = db.prepare('SELECT COUNT(*) AS n FROM password_reset_requests WHERE ip = ? AND created_at >= ?').get(ip, emailWindowStart).n;
+    if (ipCount >= RESET_IP_LIMIT) return { ok: false, retryAfter: Math.ceil(RESET_EMAIL_WINDOW_MS / 1000) };
+  }
+  db.prepare('INSERT INTO password_reset_requests (email_hash, ip, created_at) VALUES (?,?,?)').run(emailHash, ip, nowS);
+  return { ok: true };
+}
+
+export function createPasswordResetCode(userId, { ip = null } = {}) {
+  const user = getUserById(userId);
+  if (!isPasswordResetEligible(user)) return { error: 'NOT_ELIGIBLE' };
+  const now = nowIso();
+  const expiresAt = new Date(Date.now() + RESET_CODE_TTL_MS).toISOString();
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const codeHash = hashResetCode(code);
+  db.exec('BEGIN');
+  try {
+    // A new code cancels every older code and every older verified reset session for this user.
+    db.prepare('UPDATE password_reset_codes SET used_at = COALESCE(used_at, ?), reset_used_at = COALESCE(reset_used_at, ?), reset_token_hash = NULL WHERE user_id = ?').run(now, now, userId);
+    db.prepare('INSERT INTO password_reset_codes (user_id, code_hash, expires_at, attempts, max_attempts, request_ip, created_at) VALUES (?,?,?,0,?,?,?)')
+      .run(userId, codeHash, expiresAt, RESET_CODE_MAX_ATTEMPTS, ip, now);
+    db.prepare('DELETE FROM password_reset_codes WHERE created_at < ? AND (used_at IS NOT NULL OR expires_at < ?)').run(new Date(Date.now() - 7 * 86400000).toISOString(), now);
+    db.exec('COMMIT');
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  return { code, expiresAt, ttlSeconds: RESET_CODE_TTL_MS / 1000 };
+}
+
+export function verifyPasswordResetCode(email, code, { ip = null } = {}) {
+  const user = findUserByEmail(email);
+  if (!isPasswordResetEligible(user)) return { error: 'INVALID_RESET_CODE' };
+  const now = nowIso();
+  const row = db.prepare('SELECT * FROM password_reset_codes WHERE user_id = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1').get(user.id);
+  if (!row) return { error: 'INVALID_RESET_CODE' };
+  if (row.expires_at <= now || row.attempts >= row.max_attempts) {
+    db.prepare('UPDATE password_reset_codes SET used_at = COALESCE(used_at, ?), reset_used_at = COALESCE(reset_used_at, ?), reset_token_hash = NULL WHERE id = ?').run(now, now, row.id);
+    return { error: 'INVALID_RESET_CODE' };
+  }
+  const cleanCode = String(code || '').trim();
+  if (!/^\d{6}$/.test(cleanCode) || !verifyResetCodeHash(cleanCode, row.code_hash)) {
+    const attempts = row.attempts + 1;
+    if (attempts >= row.max_attempts) {
+      db.prepare('UPDATE password_reset_codes SET attempts = ?, used_at = ?, reset_used_at = ?, reset_token_hash = NULL WHERE id = ?').run(attempts, now, now, row.id);
+    } else {
+      db.prepare('UPDATE password_reset_codes SET attempts = ? WHERE id = ?').run(attempts, row.id);
+    }
+    return { error: 'INVALID_RESET_CODE', locked: attempts >= row.max_attempts };
+  }
+  const resetToken = crypto.randomBytes(32).toString('hex');
+  const resetExpiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString();
+  // The code is one-time: it is marked used immediately after successful verification.
+  db.prepare('UPDATE password_reset_codes SET used_at = ?, reset_token_hash = ?, reset_expires_at = ?, reset_used_at = NULL WHERE id = ?')
+    .run(now, sha256(resetToken), resetExpiresAt, row.id);
+  return { ok: true, resetToken, expiresAt: resetExpiresAt, ttlSeconds: RESET_TOKEN_TTL_MS / 1000, userId: user.id };
+}
+
+export function completePasswordReset(resetToken, newPassword, { ip = null } = {}) {
+  const tokenHash = sha256(String(resetToken || ''));
+  const now = nowIso();
+  const row = db.prepare(`SELECT r.*, u.email AS user_email FROM password_reset_codes r JOIN users u ON u.id = r.user_id
+    WHERE r.reset_token_hash = ? AND r.reset_used_at IS NULL AND r.reset_expires_at > ? ORDER BY r.id DESC LIMIT 1`).get(tokenHash, now);
+  if (!row) return { error: 'INVALID_RESET_TOKEN' };
+  const user = getUserById(row.user_id);
+  if (!isPasswordResetEligible(user)) return { error: 'INVALID_RESET_TOKEN' };
+  const password = String(newPassword || '');
+  if (password.length < 8) return { error: 'WEAK_PASSWORD' };
+  if (password.length > 200) return { error: 'PASSWORD_TOO_LONG' };
+  const passwordHash = hashPassword(password);
+  db.exec('BEGIN');
+  try {
+    // Only the password changes. Role, account status and Premium access stay untouched.
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, user.id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+    db.prepare('DELETE FROM login_challenges WHERE user_id = ?').run(user.id);
+    db.prepare('UPDATE password_reset_codes SET reset_used_at = COALESCE(reset_used_at, ?), used_at = COALESCE(used_at, ?), reset_token_hash = NULL WHERE user_id = ?')
+      .run(now, now, user.id);
+    db.exec('COMMIT');
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  audit(user.id, 'auth.password_reset_completed', 'user', user.id, { sessionsRevoked: true, roleUnchanged: true }, ip);
+  return { ok: true, userId: user.id, email: user.email };
 }
 
 /* ---------- billing core ---------- */
@@ -469,31 +658,79 @@ export function mapSubscription(row) {
 export function getLatestSubscriptionRow(userId) {
   return db.prepare('SELECT * FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 1').get(userId) || null;
 }
-export function getSubscription(userId) {
-  const row = getLatestSubscriptionRow(userId);
-  if (!row) {
-    const plan = getPlan();
-    return {
-      status: 'free', premiumActive: false,
-      plan: { code: plan.code, name: plan.name, priceCents: plan.priceCents, currency: plan.currency, interval: plan.interval, intervalCount: plan.intervalCount },
-      nextBillingAt: null, cancelAtPeriodEnd: false, paymentMethod: null,
-    };
+// Paid/provider subscriptions only. Owner manual grants live in manual_grants and never affect billing checks.
+export function getLatestPaidSubscriptionRow(userId) {
+  return db.prepare("SELECT * FROM subscriptions WHERE user_id = ? AND provider <> 'manual' ORDER BY id DESC LIMIT 1").get(userId) || null;
+}
+export function mapGrant(row) {
+  if (!row) return null;
+  const expired = row.expires_at && Date.parse(row.expires_at) <= Date.now();
+  const status = row.status === 'active' && expired ? 'expired' : row.status;
+  return {
+    id: row.id, userId: row.user_id, plan: row.plan || 'Premium', status,
+    startsAt: row.starts_at, expiresAt: row.expires_at, pausedAt: row.paused_at,
+    durationDays: row.duration_days, grantedBy: row.granted_by, note: row.note || '',
+    createdAt: row.created_at, updatedAt: row.updated_at,
+    active: status === 'active' && !expired,
+  };
+}
+function expireGrantIfDue(row) {
+  if (!row) return row;
+  if (row.status === 'active' && row.expires_at && Date.parse(row.expires_at) <= Date.now()) {
+    db.prepare("UPDATE manual_grants SET status = 'expired', updated_at = ? WHERE id = ?").run(nowIso(), row.id);
+    return db.prepare('SELECT * FROM manual_grants WHERE id = ?').get(row.id);
   }
-  return mapSubscription(row);
+  return row;
+}
+export function getLatestGrantRow(userId) {
+  const row = db.prepare('SELECT * FROM manual_grants WHERE user_id = ? ORDER BY id DESC LIMIT 1').get(userId) || null;
+  return expireGrantIfDue(row);
+}
+export function getActiveGrantRow(userId) {
+  const row = getLatestGrantRow(userId);
+  return row && row.status === 'active' ? row : null;
+}
+function grantAsSubscription(row, premiumActive) {
+  if (!row) return null;
+  const plan = getPlan();
+  return {
+    id: null, grantId: row.id, userId: row.user_id, provider: 'manual', source: 'manual', status: row.status, premiumActive,
+    plan: { code: 'manual_premium', name: 'BAO CHINESE PREMIUM (owner grant)', priceCents: 0, currency: plan.currency, interval: 'manual', intervalCount: 1 },
+    providerCustomerId: null, providerSubscriptionId: null, paymentMethod: { brand: null, last4: null, label: row.note || 'Owner grant' },
+    currentPeriodStart: row.starts_at, currentPeriodEnd: row.expires_at, nextBillingAt: null,
+    cancelAtPeriodEnd: false, canceledAt: null, retryCount: 0, nextRetryAt: null, lastPaymentError: null, consentRecurringAt: null,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+export function getEffectiveAccess(user) {
+  if (!user) return { premium: false, source: 'none', paid: null, grant: null };
+  const paid = user.id ? getLatestPaidSubscriptionRow(user.id) : null;
+  const grantRow = user.id ? getLatestGrantRow(user.id) : null;
+  const paidActive = Boolean(paid && ['active', 'trialing', 'past_due'].includes(paid.status));
+  const grantActive = Boolean(grantRow && grantRow.status === 'active');
+  const source = paidActive ? 'paid' : grantActive ? 'manual' : 'none';
+  if (isOwner(user)) return { premium: true, source: 'owner', paid, grant: grantRow };
+  // Free development mode opens every HSK level and learning feature to all students.
+  if (isFreeMode()) return { premium: true, source: paidActive ? 'paid' : grantActive ? 'manual' : 'free_mode', paid, grant: grantRow };
+  return { premium: paidActive || grantActive, source, paid, grant: grantRow };
+}
+export function getSubscription(userId) {
+  const paid = getLatestPaidSubscriptionRow(userId);
+  const grant = getLatestGrantRow(userId);
+  if (paid && ['active', 'trialing', 'past_due'].includes(paid.status)) return mapSubscription(paid);
+  if (grant && grant.status === 'active') return grantAsSubscription(grant, true);
+  if (grant && grant.status === 'paused') return grantAsSubscription(grant, false);
+  if (paid) return mapSubscription(paid);
+  if (grant) return grantAsSubscription(grant, false);
+  const plan = getPlan();
+  return {
+    status: 'free', premiumActive: false,
+    plan: { code: plan.code, name: plan.name, priceCents: plan.priceCents, currency: plan.currency, interval: plan.interval, intervalCount: plan.intervalCount },
+    nextBillingAt: null, cancelAtPeriodEnd: false, paymentMethod: null,
+  };
 }
 export function hasPremiumAccess(user) {
-  if (!user) return false;
-  if (isOwner(user)) return true;
-  // Free development mode opens every HSK level and learning feature to all students.
-  if (isFreeMode()) return true;
-  const row = getLatestSubscriptionRow(user.id);
-  if (!row || !['active', 'trialing', 'past_due'].includes(row.status)) return false;
-  // Owner-granted (manual) Premium ends exactly when the period ends, even before the scheduler tick.
-  if (row.provider === 'manual' && row.current_period_end && Date.parse(row.current_period_end) <= Date.now()) {
-    db.prepare("UPDATE subscriptions SET status = 'expired', next_billing_at = NULL, next_retry_at = NULL, updated_at = ? WHERE id = ?").run(nowIso(), row.id);
-    return false;
-  }
-  return true;
+  return Boolean(getEffectiveAccess(user).premium);
 }
 export function createPendingSubscription(userId, provider, extra = {}) {
   const plan = getPlan();
@@ -819,13 +1056,21 @@ export function recordPayment(data) {
 
 export function expireDueManualSubscriptions(ip = null) {
   const now = nowIso();
+  // Owner manual grants are a separate table, so subscription/payment checks never modify them except by their own expiry date.
+  const grants = db.prepare("SELECT * FROM manual_grants WHERE status = 'active' AND expires_at <= ?").all(now);
+  for (const row of grants) {
+    db.prepare("UPDATE manual_grants SET status = 'expired', updated_at = ? WHERE id = ?").run(now, row.id);
+    ensureNotification(row.user_id, 'expired', 'Подписка завершена', 'Срок ручного Premium от владельца закончился. Доступ к премиум-урокам закрыт.');
+    audit(row.user_id, 'premium.grant_expired', 'manual_grant', row.id, { expiresAt: row.expires_at }, ip);
+  }
+  // Legacy manual subscription rows (created before manual_grants existed).
   const rows = db.prepare("SELECT * FROM subscriptions WHERE provider = 'manual' AND status IN ('active','trialing','past_due') AND current_period_end IS NOT NULL AND current_period_end <= ?").all(now);
   for (const row of rows) {
     db.prepare("UPDATE subscriptions SET status = 'expired', next_billing_at = NULL, next_retry_at = NULL, updated_at = ? WHERE id = ?").run(now, row.id);
     ensureNotification(row.user_id, 'expired', 'Подписка завершена', 'Оплаченный период Premium закончился. Доступ к премиум-урокам закрыт.');
     audit(row.user_id, 'subscription.expired', 'subscription', row.id, { reason: 'period_end', provider: 'manual' }, ip);
   }
-  return rows.length;
+  return grants.length + rows.length;
 }
 
 export function adminOverview() {
@@ -854,9 +1099,11 @@ export function adminOverview() {
   for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); daily.push({ date: d, amountCents: dailyMap.get(d)?.amount || 0, count: dailyMap.get(d)?.count || 0 }); }
   // Owner dashboard: student counts, monthly revenue, pending payment requests, expired subscriptions.
   const totalStudents = db.prepare('SELECT COUNT(*) AS n FROM users WHERE lower(email) <> ?').get(OWNER_EMAIL).n;
-  const latestSubs = db.prepare('SELECT s.* FROM subscriptions s JOIN (SELECT user_id, MAX(id) AS mid FROM subscriptions GROUP BY user_id) m ON m.mid = s.id JOIN users u ON u.id = s.user_id WHERE lower(u.email) <> ?').all(OWNER_EMAIL);
-  const premiumStudents = latestSubs.filter((s) => ['active', 'trialing', 'past_due'].includes(s.status)).length;
-  const expiredSubscriptions = latestSubs.filter((s) => s.status === 'expired').length;
+  const paidPremiumStudents = db.prepare("SELECT COUNT(DISTINCT s.user_id) AS n FROM subscriptions s JOIN users u ON u.id = s.user_id WHERE lower(u.email) <> ? AND s.provider <> 'manual' AND s.status IN ('active','trialing','past_due')").get(OWNER_EMAIL).n;
+  const manualPremiumStudents = db.prepare("SELECT COUNT(DISTINCT g.user_id) AS n FROM manual_grants g JOIN users u ON u.id = g.user_id WHERE lower(u.email) <> ? AND g.status = 'active' AND g.expires_at > ?").get(OWNER_EMAIL, nowIso()).n;
+  const premiumStudents = db.prepare("SELECT COUNT(*) AS n FROM users u WHERE lower(u.email) <> ? AND (EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id AND s.provider <> 'manual' AND s.status IN ('active','trialing','past_due')) OR EXISTS (SELECT 1 FROM manual_grants g WHERE g.user_id = u.id AND g.status = 'active' AND g.expires_at > ?))").get(OWNER_EMAIL, nowIso()).n;
+  const freeMode = isFreeMode();
+  const expiredSubscriptions = db.prepare("SELECT COUNT(*) AS n FROM subscriptions s JOIN users u ON u.id = s.user_id WHERE lower(u.email) <> ? AND s.status = 'expired' AND s.id = (SELECT MAX(id) FROM subscriptions x WHERE x.user_id = s.user_id AND x.provider <> 'manual')").get(OWNER_EMAIL).n;
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
   const monthKey = monthStart.toISOString();
   const monthSucceeded = db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE status = 'succeeded' AND COALESCE(paid_at, created_at) >= ?").get(monthKey).s;
@@ -866,7 +1113,7 @@ export function adminOverview() {
   return {
     currency: plan.currency, plan,
     owner: {
-      totalStudents, premiumStudents, freeStudents: Math.max(0, totalStudents - premiumStudents), expiredSubscriptions,
+      totalStudents, premiumStudents, paidPremiumStudents, manualPremiumStudents, freeStudents: Math.max(0, totalStudents - premiumStudents), expiredSubscriptions, freeMode,
       totalRevenueCents: succeeded.sum, monthRevenueCents: monthSucceeded - monthRefunded,
       monthSucceededCents: monthSucceeded, monthRefundsCents: monthRefunded,
       pendingPayments: pendingPaymentCount, pendingRequestCount, pendingProviderCount: pending,
@@ -892,7 +1139,7 @@ export function adminSubscriptions() {
   return db.prepare(`SELECT s.*, u.email AS user_email, u.name AS user_name FROM subscriptions s JOIN users u ON u.id = s.user_id ORDER BY s.id DESC LIMIT 500`).all().map((s) => ({
     id: s.id, userId: s.user_id, userEmail: s.user_email, userName: s.user_name, provider: s.provider, status: s.status, providerSubscriptionId: s.provider_subscription_id,
     paymentMethod: s.payment_method_label || [s.payment_method_brand, s.payment_method_last4 ? '•••• ' + s.payment_method_last4 : ''].filter(Boolean).join(' '),
-    currentPeriodEnd: s.current_period_end, nextBillingAt: s.next_billing_at, cancelAtPeriodEnd: Boolean(s.cancel_at_period_end), retryCount: s.retry_count, nextRetryAt: s.next_retry_at,
+    currentPeriodStart: s.current_period_start, currentPeriodEnd: s.current_period_end, nextBillingAt: s.next_billing_at, cancelAtPeriodEnd: Boolean(s.cancel_at_period_end), retryCount: s.retry_count, nextRetryAt: s.next_retry_at,
     lastPaymentError: s.last_payment_error, createdAt: s.created_at,
   }));
 }
@@ -917,7 +1164,10 @@ export function adminVocabularyCounts() {
 export function adminListLessons({ curriculum = '3.0', level = null } = {}) {
   const cur = normalizeCurriculum(curriculum);
   const rows = level ? db.prepare('SELECT * FROM lessons WHERE curriculum = ? AND level = ? ORDER BY level, lesson_no').all(cur, Number(level)) : db.prepare('SELECT * FROM lessons WHERE curriculum = ? ORDER BY level, lesson_no').all(cur);
-  return rows.map((l) => ({ ...getLessonInfo(l, null), title: { tg: l.title_tg, ru: l.title_ru } }));
+  return rows.map((l) => ({
+    ...getLessonInfo(l, null), title: { tg: l.title_tg, ru: l.title_ru },
+    studentsCompleted: db.prepare('SELECT COUNT(*) AS n FROM lesson_progress WHERE lesson_id = ? AND completed_at IS NOT NULL').get(l.id).n,
+  }));
 }
 export function setLessonAccess(lessonId, { isPremium, isPublished }) {
   const row = getLessonRow(lessonId);
@@ -934,24 +1184,36 @@ function parseExpiresAt(value) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T23:59:59.999Z`) : new Date(text);
   return Number.isNaN(d.getTime()) ? null : d;
 }
-export function adminStudents({ search = '' } = {}) {
+export function adminStudents({ search = '', filter = 'all' } = {}) {
   expireDueManualSubscriptions();
   const q = `%${String(search || '').trim().toLowerCase()}%`;
-  const rows = db.prepare('SELECT u.id, u.email, u.name, u.created_at, u.preferred_lang FROM users u WHERE lower(u.email) <> ? AND lower(u.email) LIKE ? ORDER BY u.id DESC LIMIT 300').all(OWNER_EMAIL, q);
-  const users = rows.map((u) => {
-    const sub = getLatestSubscriptionRow(u.id);
-    const premium = Boolean(sub && ['active', 'trialing', 'past_due'].includes(sub.status));
+  const rows = db.prepare('SELECT u.* FROM users u WHERE lower(u.email) <> ? AND (lower(u.email) LIKE ? OR lower(u.name) LIKE ?) ORDER BY u.id DESC LIMIT 500').all(OWNER_EMAIL, q, q);
+  const all = rows.map((u) => {
+    const access = getEffectiveAccess(u);
+    const paid = access.paid;
+    const grant = access.grant;
+    const paidActive = Boolean(paid && ['active', 'trialing', 'past_due'].includes(paid.status));
+    const grantActive = Boolean(grant && grant.status === 'active');
+    const premium = paidActive || grantActive;
+    const starts = [paidActive ? paid.current_period_start : null, grantActive ? grant.starts_at : null].filter(Boolean).sort();
+    const ends = [paidActive ? paid.current_period_end : null, grantActive ? grant.expires_at : null].filter(Boolean).sort();
     const stats = getUserStats(u.id);
     const completed = db.prepare('SELECT COUNT(*) AS n FROM lesson_progress WHERE user_id = ? AND completed_at IS NOT NULL').get(u.id).n;
     return {
       id: u.id, email: u.email, name: u.name, preferredLang: u.preferred_lang, createdAt: u.created_at,
-      subscriptionStatus: sub ? sub.status : 'free', premium, currentPeriodEnd: sub?.current_period_end || null,
-      subscriptionProvider: sub?.provider || null, cancelAtPeriodEnd: Boolean(sub?.cancel_at_period_end),
+      accountStatus: u.status || 'active', subscriptionStatus: paidActive ? paid.status : grantActive ? 'active' : (grant ? grant.status : (paid ? paid.status : 'free')),
+      premium, planType: paidActive && grantActive ? 'paid+manual' : paidActive ? 'paid' : grantActive ? 'manual' : 'free',
+      premiumStart: starts[0] || null, premiumEnd: ends.length ? ends[ends.length - 1] : null, currentPeriodEnd: ends.length ? ends[ends.length - 1] : null,
+      subscriptionProvider: paidActive ? paid.provider : grantActive ? 'manual' : (paid?.provider || null), cancelAtPeriodEnd: Boolean(paid?.cancel_at_period_end),
+      manualStatus: grant ? (grant.status === 'active' && Date.parse(grant.expires_at) <= Date.now() ? 'expired' : grant.status) : null,
       xp: stats.xp, streak: stats.streak, completedLessons: completed,
     };
   });
+  const counts = { all: all.length, premium: all.filter((u) => u.premium).length, free: all.filter((u) => !u.premium).length, manual: all.filter((u) => String(u.planType).includes('manual')).length, paid: all.filter((u) => String(u.planType).includes('paid')).length, blocked: all.filter((u) => u.accountStatus === 'blocked').length };
+  const f = String(filter || 'all');
+  const users = f === 'premium' ? all.filter((u) => u.premium) : f === 'free' ? all.filter((u) => !u.premium) : f === 'manual' ? all.filter((u) => String(u.planType).includes('manual')) : f === 'paid' ? all.filter((u) => String(u.planType).includes('paid')) : f === 'blocked' ? all.filter((u) => u.accountStatus === 'blocked') : all;
   const total = db.prepare('SELECT COUNT(*) AS n FROM users WHERE lower(email) <> ?').get(OWNER_EMAIL).n;
-  return { total, users };
+  return { total, counts, filter: f, users };
 }
 export function adminStudentDetail(userId) {
   expireDueManualSubscriptions();
@@ -962,11 +1224,13 @@ export function adminStudentDetail(userId) {
   const prog = db.prepare('SELECT lp.*, l.curriculum, l.level, l.lesson_no, l.title_ru, l.title_tg FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id WHERE lp.user_id = ? ORDER BY lp.updated_at DESC LIMIT 200').all(userId);
   const done = prog.filter((p) => p.completed_at);
   const payments = db.prepare('SELECT * FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 30').all(userId).map((p) => ({ id: p.id, amountCents: p.amount_cents, currency: p.currency, status: p.status, type: p.type, provider: p.provider, paymentMethod: p.payment_method, description: p.description, createdAt: p.created_at, paidAt: p.paid_at }));
-  const latestSub = subRows[0];
-  const realPremium = isOwner(user) || Boolean(latestSub && ['active', 'trialing', 'past_due'].includes(latestSub.status) && !(latestSub.provider === 'manual' && latestSub.current_period_end && Date.parse(latestSub.current_period_end) <= Date.now()));
+  const access = getEffectiveAccess(user);
+  const grantRows = db.prepare('SELECT * FROM manual_grants WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(userId);
   return {
-    student: { id: user.id, email: user.email, name: user.name, preferredLang: user.preferred_lang, createdAt: user.created_at, isOwner: isOwner(user) },
-    subscription: getSubscription(userId), premium: realPremium, freeMode: isFreeMode(), subscriptionHistory: subRows.map(mapSubscription), stats,
+    student: { id: user.id, email: user.email, name: user.name, preferredLang: user.preferred_lang, createdAt: user.created_at, status: user.status || 'active', lastLoginAt: user.last_login_at || null, isOwner: isOwner(user) },
+    subscription: getSubscription(userId), premium: access.premium, accessSource: access.source, freeMode: isFreeMode(),
+    grant: access.grant ? mapGrant(access.grant) : null, grantHistory: grantRows.map(mapGrant),
+    subscriptionHistory: subRows.map(mapSubscription), stats,
     progress: {
       completedLessons: done.length, attempts: prog.reduce((s, p) => s + (p.attempts || 0), 0),
       averageBestScore: done.length ? Math.round(done.reduce((s, p) => s + (p.best_score || 0), 0) / done.length) : 0,
@@ -975,56 +1239,154 @@ export function adminStudentDetail(userId) {
     payments, requests: listPaymentRequestsForUser(userId),
   };
 }
-export function adminActivatePremium(userId, { days = 30, expiresAt = null, actorId = null, ip = null, notify = true } = {}) {
+function grantDays(days) { return Math.min(3650, Math.max(1, Math.trunc(Number(days) || 30))); }
+function currentGrant(userId) { return db.prepare('SELECT * FROM manual_grants WHERE user_id = ? ORDER BY id DESC LIMIT 1').get(userId) || null; }
+// Grants owner Premium to a student. Stored in manual_grants, separate from paid subscriptions and payment checks.
+export function adminGrantPremium(userId, { days = 30, expiresAt = null, plan = 'Premium', note = '', actorId = null, ip = null, notify = true } = {}) {
   const user = getUserById(userId);
   if (!user) return { error: 'STUDENT_NOT_FOUND' };
   if (isOwner(user)) return { error: 'OWNER_ACCOUNT' };
-  const now = new Date();
-  let end;
-  if (expiresAt) { end = parseExpiresAt(expiresAt); if (!end) return { error: 'INVALID_DATE' }; }
-  else { const d = Math.min(3650, Math.max(1, Math.trunc(Number(days) || 30))); end = new Date(now.getTime() + d * 86400000); }
-  const plan = getPlan(); const nowS = now.toISOString();
-  const latest = getLatestSubscriptionRow(userId);
-  let subId;
-  if (latest && latest.provider === 'manual') {
-    db.prepare("UPDATE subscriptions SET status = 'active', current_period_start = ?, current_period_end = ?, next_billing_at = NULL, cancel_at_period_end = 0, canceled_at = NULL, retry_count = 0, next_retry_at = NULL, last_payment_error = NULL, payment_method_label = ?, updated_at = ? WHERE id = ?").run(nowS, end.toISOString(), 'Owner grant', nowS, latest.id);
-    subId = latest.id;
+  const planName = String(plan || 'Premium').trim() || 'Premium';
+  if (planName.toLowerCase() !== 'premium') return { error: 'INVALID_PLAN' };
+  const now = new Date(); const nowS = now.toISOString();
+  let end; let usedDays;
+  if (expiresAt) { end = parseExpiresAt(expiresAt); if (!end) return { error: 'INVALID_DATE' }; usedDays = Math.ceil((end.getTime() - now.getTime()) / 86400000); }
+  else { usedDays = grantDays(days); end = new Date(now.getTime() + usedDays * 86400000); }
+  if (end.getTime() <= now.getTime()) return { error: 'INVALID_DATE' };
+  const latest = currentGrant(userId);
+  let grantId;
+  const cleanNote = String(note || '').trim().slice(0, 300) || null;
+  if (latest && ['active', 'paused'].includes(latest.status)) {
+    db.prepare("UPDATE manual_grants SET plan = ?, status = 'active', starts_at = ?, expires_at = ?, paused_at = NULL, duration_days = ?, granted_by = ?, note = ?, updated_at = ? WHERE id = ?")
+      .run(planName, nowS, end.toISOString(), usedDays, actorId, cleanNote || latest.note, nowS, latest.id);
+    grantId = latest.id;
   } else {
-    const info = db.prepare("INSERT INTO subscriptions (user_id, plan_id, provider, status, payment_method_label, current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,?,?)").run(userId, plan.id, 'manual', 'active', 'Owner grant', nowS, end.toISOString(), nowS, nowS);
-    subId = Number(info.lastInsertRowid);
+    const info = db.prepare("INSERT INTO manual_grants (user_id, plan, status, starts_at, expires_at, duration_days, granted_by, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run(userId, planName, 'active', nowS, end.toISOString(), usedDays, actorId, cleanNote, nowS, nowS);
+    grantId = Number(info.lastInsertRowid);
   }
-  // The owner grant supersedes any other running subscription record.
-  db.prepare("UPDATE subscriptions SET status = 'canceled', cancel_at_period_end = 0, next_billing_at = NULL, next_retry_at = NULL, updated_at = ? WHERE user_id = ? AND id <> ? AND status IN ('active','trialing','past_due','pending')").run(nowS, userId, subId);
   if (notify) ensureNotification(userId, 'payment_ok', 'BAO CHINESE PREMIUM активна', `Premium открыт до ${end.toISOString().slice(0, 10)} (решение владельца).`);
-  audit(actorId, 'premium.activated_by_owner', 'subscription', subId, { userId, expiresAt: end.toISOString(), days: expiresAt ? null : Math.trunc(Number(days) || 30) }, ip);
-  return { subscription: mapSubscription(db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(subId)), expiresAt: end.toISOString() };
+  audit(actorId, 'premium.granted_by_owner', 'manual_grant', grantId, { userId, email: user.email, plan: planName, days: expiresAt ? null : usedDays, expiresAt: end.toISOString(), note: cleanNote }, ip);
+  const row = db.prepare('SELECT * FROM manual_grants WHERE id = ?').get(grantId);
+  return { grant: mapGrant(row), subscription: grantAsSubscription(row, true), expiresAt: end.toISOString() };
 }
+export function adminGrantPremiumByEmail({ email, plan = 'Premium', days = 30, expiresAt = null, note = '', actorId = null, ip = null } = {}) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return { error: 'INVALID_EMAIL' };
+  const user = findUserByEmail(clean);
+  if (!user) return { error: 'STUDENT_NOT_FOUND' };
+  return adminGrantPremium(user.id, { plan, days, expiresAt, note, actorId, ip });
+}
+// Backward-compatible wrapper (used by payment request approval and old admin actions).
+export function adminActivatePremium(userId, opts = {}) { return adminGrantPremium(userId, opts); }
+export function adminSetStudentStatus(userId, status, { actorId = null, ip = null } = {}) {
+  const user = getUserById(userId);
+  if (!user) return { error: 'STUDENT_NOT_FOUND' };
+  if (isOwner(user)) return { error: 'OWNER_ACCOUNT' };
+  const next = status === 'blocked' ? 'blocked' : status === 'active' ? 'active' : null;
+  if (!next) return { error: 'INVALID_STATUS' };
+  db.prepare('UPDATE users SET status = ? WHERE id = ?').run(next, userId);
+  if (next === 'blocked') deleteUserSessions(userId);
+  audit(actorId, next === 'blocked' ? 'student.blocked' : 'student.unblocked', 'user', userId, { email: user.email, status: next }, ip);
+  return { ok: true, accountStatus: next };
+}
+export function adminGetGrants({ status = '', search = '' } = {}) {
+  expireDueManualSubscriptions();
+  const q = `%${String(search || '').trim().toLowerCase()}%`;
+  const where = ["lower(u.email) <> ?"]; const params = [OWNER_EMAIL];
+  if (status) { where.push('g.status = ?'); params.push(status); }
+  where.push('(lower(u.email) LIKE ? OR lower(u.name) LIKE ?)'); params.push(q, q);
+  const rows = db.prepare(`SELECT g.*, u.email AS user_email, u.name AS user_name FROM manual_grants g JOIN users u ON u.id = g.user_id WHERE ${where.join(' AND ')} ORDER BY CASE WHEN g.status = 'active' THEN 0 WHEN g.status = 'paused' THEN 1 ELSE 2 END, g.id DESC LIMIT 500`).all(...params);
+  const grants = rows.map((r) => ({ ...mapGrant(r), userEmail: r.user_email, userName: r.user_name }));
+  const summary = { active: 0, paused: 0, expired: 0, revoked: 0, total: 0 };
+  for (const g of grants) { summary[g.status] = (summary[g.status] || 0) + 1; summary.total += 1; }
+  return { grants, summary };
+}
+export function adminGrantAction(grantId, { action = '', days = 30, expiresAt = null, actorId = null, ip = null } = {}) {
+  let row = db.prepare('SELECT * FROM manual_grants WHERE id = ?').get(grantId);
+  if (!row) return { error: 'GRANT_NOT_FOUND' };
+  row = expireGrantIfDue(row);
+  const now = new Date(); const nowS = now.toISOString();
+  const user = getUserById(row.user_id);
+  if (action === 'pause') {
+    if (row.status !== 'active') return { error: 'GRANT_NOT_ACTIVE' };
+    db.prepare("UPDATE manual_grants SET status = 'paused', paused_at = ?, updated_at = ? WHERE id = ?").run(nowS, nowS, row.id);
+    audit(actorId, 'premium.grant.paused', 'manual_grant', row.id, { userId: row.user_id, email: user?.email }, ip);
+    if (user) ensureNotification(row.user_id, 'canceled', 'Premium приостановлен', 'Доступ к премиум-урокам приостановлен владельцем.');
+  } else if (action === 'resume') {
+    if (row.status !== 'paused') return { error: 'GRANT_NOT_PAUSED' };
+    const pausedMs = row.paused_at ? Math.max(0, now.getTime() - Date.parse(row.paused_at)) : 0;
+    const end = new Date(Date.parse(row.expires_at) + pausedMs).toISOString();
+    db.prepare("UPDATE manual_grants SET status = 'active', paused_at = NULL, expires_at = ?, updated_at = ? WHERE id = ?").run(end, nowS, row.id);
+    audit(actorId, 'premium.grant.resumed', 'manual_grant', row.id, { userId: row.user_id, email: user?.email, expiresAt: end, pausedMs }, ip);
+    if (user) ensureNotification(row.user_id, 'payment_ok', 'BAO CHINESE PREMIUM активна', `Premium снова активен до ${end.slice(0, 10)}.`);
+  } else if (action === 'extend') {
+    if (!['active', 'paused'].includes(row.status)) return { error: 'GRANT_NOT_ACTIVE' };
+    const add = grantDays(days);
+    const base = Math.max(Date.parse(row.expires_at), now.getTime());
+    const end = new Date(base + add * 86400000).toISOString();
+    db.prepare('UPDATE manual_grants SET expires_at = ?, duration_days = COALESCE(duration_days, 0) + ?, updated_at = ? WHERE id = ?').run(end, add, nowS, row.id);
+    audit(actorId, 'premium.grant.extended', 'manual_grant', row.id, { userId: row.user_id, email: user?.email, days: add, expiresAt: end }, ip);
+    if (user) ensureNotification(row.user_id, 'payment_ok', 'BAO CHINESE PREMIUM продлён', `Premium продлён до ${end.slice(0, 10)} (решение владельца).`);
+  } else if (action === 'set-expiry') {
+    const end = parseExpiresAt(expiresAt);
+    if (!end) return { error: 'INVALID_DATE' };
+    const expired = end.getTime() <= now.getTime();
+    const status = expired ? 'expired' : (row.status === 'paused' ? 'paused' : 'active');
+    db.prepare('UPDATE manual_grants SET expires_at = ?, status = ?, paused_at = ?, updated_at = ? WHERE id = ?').run(end.toISOString(), status, expired ? null : row.paused_at, nowS, row.id);
+    audit(actorId, 'premium.grant.expiry_set_by_owner', 'manual_grant', row.id, { userId: row.user_id, email: user?.email, expiresAt: end.toISOString(), expired }, ip);
+    if (expired && user) ensureNotification(row.user_id, 'expired', 'Подписка завершена', 'Срок Premium изменён владельцем. Доступ к премиум-урокам закрыт.');
+  } else if (action === 'revoke') {
+    if (!['active', 'paused'].includes(row.status)) return { error: 'GRANT_NOT_ACTIVE' };
+    db.prepare("UPDATE manual_grants SET status = 'revoked', paused_at = NULL, updated_at = ? WHERE id = ?").run(nowS, row.id);
+    audit(actorId, 'premium.grant.revoked_by_owner', 'manual_grant', row.id, { userId: row.user_id, email: user?.email }, ip);
+    if (user) ensureNotification(row.user_id, 'canceled', 'Подписка отменена', 'Ручной Premium отменён владельцем. Доступ к премиум-урокам закрыт.');
+  } else return { error: 'BAD_ACTION' };
+  return { grant: mapGrant(db.prepare('SELECT * FROM manual_grants WHERE id = ?').get(row.id)) };
+}
+// Revokes only owner-granted Premium. Paid subscriptions and their billing state stay untouched.
 export function adminDeactivatePremium(userId, { actorId = null, ip = null } = {}) {
   const user = getUserById(userId);
   if (!user) return { error: 'STUDENT_NOT_FOUND' };
   if (isOwner(user)) return { error: 'OWNER_ACCOUNT' };
   const nowS = nowIso();
-  const info = db.prepare("UPDATE subscriptions SET status = 'canceled', cancel_at_period_end = 0, next_billing_at = NULL, next_retry_at = NULL, canceled_at = ?, updated_at = ? WHERE user_id = ? AND status IN ('active','trialing','past_due','pending')").run(nowS, nowS, userId);
-  const affected = Number(info.changes || 0);
-  if (affected) {
-    ensureNotification(userId, 'canceled', 'Подписка отменена', 'Доступ к премиум-урокам закрыт решением владельца.');
-    audit(actorId, 'premium.deactivated_by_owner', 'user', userId, { affected }, ip);
+  const rows = db.prepare("SELECT * FROM manual_grants WHERE user_id = ? AND status IN ('active','paused')").all(userId);
+  for (const row of rows) {
+    db.prepare("UPDATE manual_grants SET status = 'revoked', paused_at = NULL, updated_at = ? WHERE id = ?").run(nowS, row.id);
+    audit(actorId, 'premium.grant.revoked_by_owner', 'manual_grant', row.id, { userId, email: user.email }, ip);
   }
-  return { ok: true, affected };
+  if (rows.length) ensureNotification(userId, 'canceled', 'Подписка отменена', 'Ручной Premium отменён владельцем. Доступ к премиум-урокам закрыт.');
+  return { ok: true, affected: rows.length };
 }
 export function adminSetPremiumExpiry(userId, expiresAt, { actorId = null, ip = null } = {}) {
   const user = getUserById(userId);
   if (!user) return { error: 'STUDENT_NOT_FOUND' };
   if (isOwner(user)) return { error: 'OWNER_ACCOUNT' };
-  const end = parseExpiresAt(expiresAt);
-  if (!end) return { error: 'INVALID_DATE' };
-  const row = getLatestSubscriptionRow(userId);
-  if (!row || !['active', 'trialing', 'past_due'].includes(row.status)) return { error: 'NO_ACTIVE_SUBSCRIPTION' };
-  const expired = end.getTime() <= Date.now();
-  db.prepare("UPDATE subscriptions SET current_period_end = ?, status = ?, next_billing_at = NULL, next_retry_at = NULL, updated_at = ? WHERE id = ?").run(end.toISOString(), expired ? 'expired' : row.status, nowIso(), row.id);
-  if (expired) ensureNotification(userId, 'expired', 'Подписка завершена', 'Срок Premium изменён владельцем. Доступ к премиум-урокам закрыт.');
-  audit(actorId, 'subscription.expiry_set_by_owner', 'subscription', row.id, { userId, expiresAt: end.toISOString(), expired }, ip);
-  return { subscription: mapSubscription(db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(row.id)), expired };
+  const row = currentGrant(userId);
+  if (!row || !['active', 'paused'].includes(row.status)) return { error: 'NO_ACTIVE_GRANT' };
+  const result = adminGrantAction(row.id, { action: 'set-expiry', expiresAt, actorId, ip });
+  if (result.error) return result;
+  return { grant: result.grant, subscription: grantAsSubscription(db.prepare('SELECT * FROM manual_grants WHERE id = ?').get(row.id), result.grant.status === 'active'), expired: result.grant.status === 'expired' };
+}
+// Full "return to Free": revokes manual grants and cancels every active paid subscription row.
+export function adminReturnToFree(userId, { actorId = null, ip = null } = {}) {
+  const user = getUserById(userId);
+  if (!user) return { error: 'STUDENT_NOT_FOUND' };
+  if (isOwner(user)) return { error: 'OWNER_ACCOUNT' };
+  const nowS = nowIso();
+  const grants = db.prepare("SELECT * FROM manual_grants WHERE user_id = ? AND status IN ('active','paused')").all(userId);
+  for (const g of grants) {
+    db.prepare("UPDATE manual_grants SET status = 'revoked', paused_at = NULL, updated_at = ? WHERE id = ?").run(nowS, g.id);
+    audit(actorId, 'premium.grant.revoked_by_owner', 'manual_grant', g.id, { userId, email: user.email, returnToFree: true }, ip);
+  }
+  const subs = db.prepare("SELECT * FROM subscriptions WHERE user_id = ? AND status IN ('active','trialing','past_due','pending')").all(userId);
+  for (const s of subs) {
+    db.prepare("UPDATE subscriptions SET status = 'canceled', cancel_at_period_end = 0, canceled_at = ?, next_billing_at = NULL, next_retry_at = NULL, updated_at = ? WHERE id = ?").run(nowS, nowS, s.id);
+    audit(actorId, 'subscription.canceled_by_owner', 'subscription', s.id, { userId, email: user.email, immediate: true, returnToFree: true }, ip);
+  }
+  if (grants.length || subs.length) ensureNotification(userId, 'canceled', 'Доступ Premium закрыт', 'Владелец вернул аккаунт на бесплатный план.');
+  audit(actorId, 'student.returned_to_free', 'user', userId, { email: user.email, grants: grants.length, subscriptions: subs.length }, ip);
+  return { ok: true, revokedGrants: grants.length, canceledSubscriptions: subs.length };
 }
 export function adminExtendSubscription(subscriptionId, { days = 30, actorId = null, ip = null } = {}) {
   const row = db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(subscriptionId);
@@ -1085,18 +1447,18 @@ export function adminReviewPaymentRequest(id, { action = 'approve', days = 30, e
     audit(actorId, 'payment_request.rejected', 'payment_request', id, { userId: req.user_id, amountCents: req.amount_cents, note: cleanNote }, ip);
     return { ok: true, status: 'rejected' };
   }
-  const grant = adminActivatePremium(req.user_id, { days, expiresAt, actorId, ip, notify: false });
+  const grant = adminGrantPremium(req.user_id, { days, expiresAt, actorId, ip, notify: false, note: `Payment request #${req.id}` });
   if (grant.error) return grant;
   const paidAt = req.paid_at || now;
   const pay = recordPayment({
-    userId: req.user_id, subscriptionId: grant.subscription.id, provider: 'manual', providerOrderId: `request-${req.id}`, providerTransactionId: null,
+    userId: req.user_id, subscriptionId: null, provider: 'manual', providerOrderId: `request-${req.id}`, providerTransactionId: null,
     amountCents: req.amount_cents, feeCents: null, currency: req.currency, status: 'succeeded', type: 'manual',
-    description: `Payment request #${req.id} approved (${req.method || 'manual'})`, paymentMethod: req.method || 'manual', paidAt, rawJson: JSON.stringify({ requestId: req.id }),
+    description: `Payment request #${req.id} approved (${req.method || 'manual'})`, paymentMethod: req.method || 'manual', paidAt, rawJson: JSON.stringify({ requestId: req.id, grantId: grant.grant.id }),
   });
-  db.prepare("UPDATE payment_requests SET status = 'approved', reviewed_by = ?, reviewed_at = ?, review_note = ?, payment_id = ?, subscription_id = ? WHERE id = ?").run(actorId, now, cleanNote, pay.payment.id, grant.subscription.id, id);
+  db.prepare("UPDATE payment_requests SET status = 'approved', reviewed_by = ?, reviewed_at = ?, review_note = ?, payment_id = ?, subscription_id = NULL WHERE id = ?").run(actorId, now, cleanNote, pay.payment.id, id);
   ensureNotification(req.user_id, 'payment_ok', 'Оплата подтверждена', `Оплата подтверждена. Premium открыт до ${String(grant.expiresAt).slice(0, 10)}.`);
-  audit(actorId, 'payment_request.approved', 'payment_request', id, { userId: req.user_id, amountCents: req.amount_cents, paymentId: pay.payment.id, subscriptionId: grant.subscription.id, expiresAt: grant.expiresAt }, ip);
-  return { ok: true, status: 'approved', paymentId: pay.payment.id, subscriptionId: grant.subscription.id, expiresAt: grant.expiresAt };
+  audit(actorId, 'payment_request.approved', 'payment_request', id, { userId: req.user_id, amountCents: req.amount_cents, paymentId: pay.payment.id, grantId: grant.grant.id, expiresAt: grant.expiresAt }, ip);
+  return { ok: true, status: 'approved', paymentId: pay.payment.id, grantId: grant.grant.id, expiresAt: grant.expiresAt };
 }
 
 /* ---------- owner: course management ---------- */
@@ -1186,6 +1548,188 @@ export function adminDeleteVocabulary(id, { actorId = null, ip = null } = {}) {
   return { ok: true, id };
 }
 
+/* ---------- owner: HSK levels & analytics ---------- */
+export function adminLevels({ curriculum = '3.0' } = {}) {
+  const cur = normalizeCurriculum(curriculum);
+  const levels = [];
+  for (let level = 1; level <= 6; level++) {
+    const lessons = db.prepare('SELECT * FROM lessons WHERE curriculum = ? AND level = ?').all(cur, level);
+    const words = db.prepare('SELECT COUNT(*) AS n FROM vocabulary WHERE curriculum = ? AND level = ?').get(cur, level).n;
+    const done = db.prepare("SELECT COUNT(DISTINCT lp.user_id) AS students, COUNT(*) AS records, COALESCE(AVG(lp.best_score),0) AS avg FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id WHERE l.curriculum = ? AND l.level = ? AND lp.completed_at IS NOT NULL").get(cur, level);
+    const premium = lessons.filter((l) => l.is_premium).length;
+    const published = lessons.filter((l) => l.is_published).length;
+    levels.push({
+      level, lessons: lessons.length, premium, free: lessons.length - premium, published, hidden: lessons.length - published, words,
+      allPremium: lessons.length > 0 && premium === lessons.length, anyPremium: premium > 0, allPublished: lessons.length > 0 && published === lessons.length,
+      studentsCompleted: done.students, completions: done.records, avgScore: Math.round(done.avg || 0),
+    });
+  }
+  return {
+    curriculum: cur, levels,
+    totals: {
+      lessons: levels.reduce((s, l) => s + l.lessons, 0), premium: levels.reduce((s, l) => s + l.premium, 0), free: levels.reduce((s, l) => s + l.free, 0),
+      published: levels.reduce((s, l) => s + l.published, 0), hidden: levels.reduce((s, l) => s + l.hidden, 0), words: levels.reduce((s, l) => s + l.words, 0),
+    },
+  };
+}
+export function adminSetLevelAccess(level, { curriculum = '3.0', isPremium, isPublished } = {}, { actorId = null, ip = null } = {}) {
+  const cur = normalizeCurriculum(curriculum); const lvl = Number(level);
+  if (!(lvl >= 1 && lvl <= 6)) return { error: 'INVALID_LEVEL' };
+  if (isPremium === undefined && isPublished === undefined) return { error: 'BAD_ACTION' };
+  const cols = []; const vals = [];
+  if (isPremium !== undefined) { cols.push('is_premium = ?'); vals.push(isPremium ? 1 : 0); }
+  if (isPublished !== undefined) { cols.push('is_published = ?'); vals.push(isPublished ? 1 : 0); }
+  const info = db.prepare(`UPDATE lessons SET ${cols.join(', ')} WHERE curriculum = ? AND level = ?`).run(...vals, cur, lvl);
+  const updated = Number(info.changes || 0);
+  audit(actorId, 'level.access.updated', 'level', `${cur}:${lvl}`, { level: lvl, curriculum: cur, isPremium, isPublished, updated }, ip);
+  return { ok: true, level: lvl, curriculum: cur, updated, ...(isPremium !== undefined ? { isPremium: Boolean(isPremium) } : {}), ...(isPublished !== undefined ? { isPublished: Boolean(isPublished) } : {}) };
+}
+export function adminAnalytics({ curriculum = '3.0' } = {}) {
+  expireDueManualSubscriptions();
+  const cur = normalizeCurriculum(curriculum);
+  const now = Date.now(); const nowS = new Date(now).toISOString();
+  const ago30 = new Date(now - 30 * 86400000).toISOString(); const ago7 = new Date(now - 7 * 86400000).toISOString();
+  const totalStudents = db.prepare('SELECT COUNT(*) AS n FROM users WHERE lower(email) <> ?').get(OWNER_EMAIL).n;
+  const blocked = db.prepare("SELECT COUNT(*) AS n FROM users WHERE lower(email) <> ? AND status = 'blocked'").get(OWNER_EMAIL).n;
+  const new30 = db.prepare('SELECT COUNT(*) AS n FROM users WHERE lower(email) <> ? AND created_at >= ?').get(OWNER_EMAIL, ago30).n;
+  const active7 = db.prepare('SELECT COUNT(DISTINCT lp.user_id) AS n FROM lesson_progress lp JOIN users u ON u.id = lp.user_id WHERE lower(u.email) <> ? AND lp.updated_at >= ?').get(OWNER_EMAIL, ago7).n;
+  const paidPremium = db.prepare("SELECT COUNT(DISTINCT s.user_id) AS n FROM subscriptions s JOIN users u ON u.id = s.user_id WHERE lower(u.email) <> ? AND s.provider <> 'manual' AND s.status IN ('active','trialing','past_due')").get(OWNER_EMAIL).n;
+  const manualPremium = db.prepare("SELECT COUNT(DISTINCT g.user_id) AS n FROM manual_grants g JOIN users u ON u.id = g.user_id WHERE lower(u.email) <> ? AND g.status = 'active' AND g.expires_at > ?").get(OWNER_EMAIL, nowS).n;
+  const premiumStudents = db.prepare("SELECT COUNT(*) AS n FROM users u WHERE lower(u.email) <> ? AND (EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id AND s.provider <> 'manual' AND s.status IN ('active','trialing','past_due')) OR EXISTS (SELECT 1 FROM manual_grants g WHERE g.user_id = u.id AND g.status = 'active' AND g.expires_at > ?))").get(OWNER_EMAIL, nowS).n;
+  const levelData = adminLevels({ curriculum: cur });
+  const completed = db.prepare("SELECT COUNT(*) AS records, COUNT(DISTINCT lp.user_id) AS learners, COALESCE(AVG(lp.best_score),0) AS avg FROM lesson_progress lp JOIN users u ON u.id = lp.user_id WHERE lower(u.email) <> ? AND lp.completed_at IS NOT NULL").get(OWNER_EMAIL);
+  const topRows = db.prepare(`SELECT l.id, l.curriculum, l.level, l.lesson_no, l.title_ru, l.title_tg, COUNT(*) AS students, COALESCE(AVG(lp.best_score),0) AS avg
+    FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id JOIN users u ON u.id = lp.user_id
+    WHERE lower(u.email) <> ? AND lp.completed_at IS NOT NULL AND l.curriculum = ? GROUP BY l.id ORDER BY students DESC, l.level, l.lesson_no LIMIT 10`).all(OWNER_EMAIL, cur);
+  const revenue30 = db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS s, COUNT(*) AS n FROM payments WHERE status IN ('succeeded') AND COALESCE(paid_at, created_at) >= ?").get(ago30);
+  const revenueAll = db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS s, COUNT(*) AS n FROM payments WHERE status = 'succeeded'").get();
+  const daily = (sql, params) => {
+    const rows = db.prepare(sql).all(...params);
+    const map = new Map(rows.map((r) => [r.day, r.n])); const out = [];
+    for (let i = 13; i >= 0; i--) { const d = new Date(now - i * 86400000).toISOString().slice(0, 10); out.push({ date: d, count: map.get(d) || 0 }); }
+    return out;
+  };
+  const startDay = new Date(now - 13 * 86400000).toISOString();
+  return {
+    curriculum: cur, generatedAt: nowS,
+    students: { total: totalStudents, blocked, new30, active7, premium: premiumStudents, paidPremium, manualPremium, free: Math.max(0, totalStudents - premiumStudents), conversionRate: totalStudents ? Math.round((premiumStudents / totalStudents) * 100) : 0 },
+    learning: {
+      totalLessons: levelData.totals.lessons, publishedLessons: levelData.totals.published, completedRecords: completed.records, activeLearners: completed.learners,
+      averageScore: Math.round(completed.avg || 0), byLevel: levelData.levels,
+      topLessons: topRows.map((r) => ({ id: r.id, level: r.level, lessonNo: r.lesson_no, title: { ru: r.title_ru, tg: r.title_tg }, students: r.students, avgScore: Math.round(r.avg || 0) })),
+    },
+    finance: { revenueAllCents: revenueAll.s, paymentsAll: revenueAll.n, revenue30Cents: revenue30.s, payments30: revenue30.n },
+    daily: {
+      registrations: daily("SELECT substr(created_at,1,10) AS day, COUNT(*) AS n FROM users WHERE lower(email) <> ? AND created_at >= ? GROUP BY day ORDER BY day", [OWNER_EMAIL, startDay]),
+      completions: daily("SELECT substr(lp.completed_at,1,10) AS day, COUNT(*) AS n FROM lesson_progress lp JOIN users u ON u.id = lp.user_id WHERE lower(u.email) <> ? AND lp.completed_at IS NOT NULL AND lp.completed_at >= ? GROUP BY day ORDER BY day", [OWNER_EMAIL, startDay]),
+    },
+  };
+}
+
+/* ---------- owner: two-factor authentication (TOTP RFC 6238, no external dependency) ---------- */
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Encode(buf) {
+  let bits = 0; let value = 0; let out = '';
+  for (const byte of buf) { value = (value << 8) | byte; bits += 8; while (bits >= 5) { out += BASE32_ALPHABET[(value >>> (bits - 5)) & 31]; bits -= 5; } }
+  if (bits > 0) out += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+function base32Decode(text) {
+  const clean = String(text || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0; let value = 0; const out = [];
+  for (const ch of clean) { const idx = BASE32_ALPHABET.indexOf(ch); if (idx < 0) continue; value = (value << 5) | idx; bits += 5; if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; } }
+  return Buffer.from(out);
+}
+function totpForCounter(secret, counter) {
+  const key = base32Decode(secret);
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(counter));
+  const h = crypto.createHmac('sha1', key).update(msg).digest();
+  const offset = h[h.length - 1] & 0x0f;
+  const bin = ((h[offset] & 0x7f) << 24) | (h[offset + 1] << 16) | (h[offset + 2] << 8) | h[offset + 3];
+  return String(bin % 1000000).padStart(6, '0');
+}
+export function verifyTotp(secret, token, window = 1) {
+  const clean = String(token || '').replace(/\s+/g, '');
+  if (!secret || !/^\d{6}$/.test(clean)) return false;
+  const counter = Math.floor(Date.now() / 30000);
+  const given = Buffer.from(clean);
+  for (let i = -window; i <= window; i++) {
+    const expected = Buffer.from(totpForCounter(secret, counter + i));
+    if (expected.length === given.length && crypto.timingSafeEqual(expected, given)) return true;
+  }
+  return false;
+}
+function hashBackupCode(code) { return sha256(String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')); }
+function twoFaCfg() { return { enabled: false, secret: '', pending_secret: '', backup_codes: [], enabled_at: null, ...getSetting('security.owner_2fa') }; }
+export function getOwnerTwoFactorState() { const c = twoFaCfg(); return { enabled: Boolean(c.enabled && c.secret), backupCodesLeft: (c.backup_codes || []).length, enabledAt: c.enabled_at || null }; }
+export function startOwnerTwoFactorSetup({ actorId = null, ip = null } = {}) {
+  const c = twoFaCfg();
+  if (c.enabled && c.secret) return { error: 'ALREADY_ENABLED' };
+  const secret = base32Encode(crypto.randomBytes(20));
+  setSetting('security.owner_2fa', { enabled: false, secret: '', pending_secret: secret, backup_codes: [], enabled_at: null });
+  audit(actorId, 'security.2fa_setup_started', 'user', actorId, null, ip);
+  const issuer = 'BAO CHINESE'; const label = `${issuer}:${OWNER_EMAIL}`;
+  return { secret, otpauthUrl: `otpauth://totp/${encodeURIComponent(label)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30` };
+}
+export function enableOwnerTwoFactor(code, { actorId = null, ip = null } = {}) {
+  const c = twoFaCfg();
+  if (c.enabled && c.secret) return { error: 'ALREADY_ENABLED' };
+  if (!c.pending_secret) return { error: 'NO_PENDING_SETUP' };
+  if (!verifyTotp(c.pending_secret, code)) return { error: 'INVALID_2FA_CODE' };
+  const backupCodes = Array.from({ length: 8 }, () => crypto.randomBytes(5).toString('hex').toUpperCase().match(/.{1,5}/g).join('-'));
+  setSetting('security.owner_2fa', { enabled: true, secret: c.pending_secret, pending_secret: '', backup_codes: backupCodes.map(hashBackupCode), enabled_at: nowIso() });
+  audit(actorId, 'security.2fa_enabled', 'user', actorId, { backupCodes: backupCodes.length }, ip);
+  return { ok: true, backupCodes };
+}
+export function verifyOwnerTwoFactorCode(code, { consumeBackup = true } = {}) {
+  const c = twoFaCfg();
+  if (!c.enabled || !c.secret) return { ok: false, error: 'NOT_ENABLED' };
+  const clean = String(code || '').trim();
+  if (/^\d{6}$/.test(clean.replace(/\s+/g, '')) && verifyTotp(c.secret, clean)) return { ok: true, method: 'totp' };
+  const hash = hashBackupCode(clean);
+  const codes = c.backup_codes || []; const idx = codes.indexOf(hash);
+  if (idx >= 0) {
+    if (consumeBackup) { codes.splice(idx, 1); c.backup_codes = codes; setSetting('security.owner_2fa', c); }
+    return { ok: true, method: 'backup', backupCodesLeft: codes.length };
+  }
+  return { ok: false, error: 'INVALID_2FA_CODE' };
+}
+export function disableOwnerTwoFactor({ password, code } = {}, { actorId = null, ip = null } = {}) {
+  const c = twoFaCfg();
+  if (!c.enabled || !c.secret) return { error: 'NOT_ENABLED' };
+  const user = getUserById(actorId);
+  if (!user || !verifyPassword(String(password || ''), user.password_hash)) return { error: 'BAD_CURRENT_PASSWORD' };
+  const check = verifyOwnerTwoFactorCode(code, { consumeBackup: false });
+  if (!check.ok) return { error: 'INVALID_2FA_CODE' };
+  setSetting('security.owner_2fa', { enabled: false, secret: '', pending_secret: '', backup_codes: [], enabled_at: null });
+  audit(actorId, 'security.2fa_disabled', 'user', actorId, null, ip);
+  return { ok: true, enabled: false };
+}
+export function createLoginChallenge(userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
+  db.prepare('DELETE FROM login_challenges WHERE expires_at <= ?').run(nowIso());
+  db.prepare('INSERT INTO login_challenges (token_hash, user_id, expires_at, attempts, created_at) VALUES (?,?,?,0,?)').run(sha256(token), userId, expiresAt, nowIso());
+  return { token, expiresAt };
+}
+export function verifyLoginChallenge(token, code) {
+  if (!token) return { error: 'CHALLENGE_EXPIRED' };
+  const hash = sha256(String(token));
+  const row = db.prepare('SELECT * FROM login_challenges WHERE token_hash = ?').get(hash);
+  if (!row || row.expires_at <= nowIso()) { if (row) db.prepare('DELETE FROM login_challenges WHERE token_hash = ?').run(hash); return { error: 'CHALLENGE_EXPIRED' }; }
+  if (row.attempts >= 5) { db.prepare('DELETE FROM login_challenges WHERE token_hash = ?').run(hash); return { error: 'CHALLENGE_LOCKED' }; }
+  const user = getUserById(row.user_id);
+  if (!isOwner(user) || !getOwnerTwoFactorState().enabled) { db.prepare('DELETE FROM login_challenges WHERE token_hash = ?').run(hash); return { error: 'CHALLENGE_EXPIRED' }; }
+  if (user.status && user.status !== 'active') { db.prepare('DELETE FROM login_challenges WHERE token_hash = ?').run(hash); return { error: 'ACCOUNT_BLOCKED' }; }
+  const check = verifyOwnerTwoFactorCode(code);
+  if (!check.ok) {
+    db.prepare('UPDATE login_challenges SET attempts = attempts + 1 WHERE token_hash = ?').run(hash);
+    return { error: 'INVALID_2FA_CODE', attemptsLeft: Math.max(0, 5 - (row.attempts + 1)) };
+  }
+  db.prepare('DELETE FROM login_challenges WHERE token_hash = ?').run(hash);
+  return { ok: true, userId: row.user_id, method: check.method };
+}
+
 /* ---------- import ---------- */
 export function importVocabularyRows(rows, { curriculum = '3.0', defaultLevel = 1 } = {}) {
   if (!Array.isArray(rows) || !rows.length) { const e = new Error('EMPTY_IMPORT'); e.code = 'EMPTY_IMPORT'; throw e; }
@@ -1268,6 +1812,19 @@ export function initStore() {
     audit(ownerRow.id, 'admin.owner_role_granted', 'user', ownerRow.id);
   }
   db.prepare("UPDATE users SET role = 'student' WHERE lower(email) <> ? AND role <> 'student'").run(OWNER_EMAIL);
+  // One-time migration: old owner-granted Premium lived in subscriptions(provider='manual').
+  // Move it to manual_grants so payment/subscription jobs can never disable owner-granted access.
+  const legacy = db.prepare("SELECT * FROM subscriptions WHERE provider = 'manual' AND status IN ('active','trialing','past_due')").all();
+  for (const row of legacy) {
+    if (!db.prepare("SELECT 1 AS x FROM manual_grants WHERE user_id = ? AND status IN ('active','paused')").get(row.user_id)) {
+      const end = row.current_period_end || new Date(Date.now() + 30 * 86400000).toISOString();
+      const starts = row.current_period_start || row.created_at || nowIso();
+      const info = db.prepare("INSERT INTO manual_grants (user_id, plan, status, starts_at, expires_at, duration_days, granted_by, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(row.user_id, 'Premium', end <= nowIso() ? 'expired' : 'active', starts, end, null, null, 'Migrated owner grant', row.created_at || nowIso(), nowIso());
+      audit(null, 'premium.legacy_grant_migrated', 'manual_grant', Number(info.lastInsertRowid), { userId: row.user_id, subscriptionId: row.id, expiresAt: end });
+    }
+    db.prepare("UPDATE subscriptions SET status = CASE WHEN current_period_end IS NOT NULL AND current_period_end <= ? THEN 'expired' ELSE 'canceled' END, cancel_at_period_end = 0, updated_at = ? WHERE id = ?").run(nowIso(), nowIso(), row.id);
+  }
   const seed = seedVocabulary();
   return seed;
 }
