@@ -1,30 +1,27 @@
 #!/usr/bin/env node
 /*
- * Check the Gmail SMTP connection used for password reset emails.
- *   npm run smtp:test            verify login and connection
- *   npm run smtp:test -- --send  also send a test email to GMAIL_USER
+ * Check the email settings used for password reset links.
+ *   npm run email:test                      show whether email is configured
+ *   npm run email:test -- --send you@x.com  send a sample message (the link in it does not work)
  */
-import { mailerConfig, verifyMailer, sendPasswordResetCode } from '../server/mailer.mjs';
+import { mailerConfig, sendPasswordResetLink } from '../server/mailer.mjs';
 
 const cfg = mailerConfig();
 if (!cfg.configured) {
-  console.error('SMTP is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD on the server.');
+  console.error('Email is not configured. Set RESEND_API_KEY, EMAIL_FROM and APP_BASE_URL (https) on the server.');
   process.exit(2);
 }
+console.log(`Email configured. Sender: ${cfg.from}. Links point to: ${cfg.baseUrl}`);
 
-const result = await verifyMailer();
-if (!result.ok) {
-  console.error(`SMTP connection failed: ${result.error}`);
-  process.exit(1);
-}
-console.log(`SMTP connection OK. Account: ${result.user}`);
-
-if (process.argv.includes('--send')) {
+const i = process.argv.indexOf('--send');
+if (i >= 0) {
+  const to = process.argv[i + 1];
+  if (!to) { console.error('Give the recipient: --send you@example.com'); process.exit(1); }
   try {
-    const info = await sendPasswordResetCode(cfg.user, '000000', { expiresMinutes: 10 });
-    console.log(`Test email sent to ${cfg.user}. Message ID: ${info.messageId || 'unknown'}`);
+    const info = await sendPasswordResetLink(to, `${cfg.baseUrl}/#reset=sample-link-that-does-not-work`);
+    console.log(`Sample email accepted by Resend. Message ID: ${info.id || 'unknown'}`);
   } catch (error) {
-    console.error(`Test email failed: ${error.code || error.message}`);
+    console.error(`Sending failed: ${error.code || error.message}`);
     process.exit(1);
   }
 }

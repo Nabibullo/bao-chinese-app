@@ -51,9 +51,11 @@ if (!owner) {
 db.prepare("UPDATE users SET role = 'admin', status = 'active' WHERE id = ?").run(owner.id);
 db.prepare('DELETE FROM sessions WHERE user_id = ?').run(owner.id);
 db.prepare('DELETE FROM login_challenges WHERE user_id = ?').run(owner.id);
-// Also cancel any pending owner password-reset records from older versions. Owner web resets are blocked.
+// Also cancel any pending owner password-reset records from older versions. Cancel pending reset links too.
 const hasResetCodes = db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'password_reset_codes'").get();
 if (hasResetCodes) db.prepare('DELETE FROM password_reset_codes WHERE user_id = ?').run(owner.id);
+const hasResetTokens = db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'password_reset_tokens'").get();
+if (hasResetTokens) db.prepare('DELETE FROM password_reset_tokens WHERE user_id = ?').run(owner.id);
 const hasResetRequests = db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'password_reset_requests'").get();
 if (hasResetRequests) {
   const emailHash = crypto.createHash('sha256').update(`bao-password-reset:${OWNER_EMAIL}`).digest('hex');

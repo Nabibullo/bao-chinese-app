@@ -4,7 +4,7 @@ const toastRoot = document.getElementById('toast-root');
 
 const state = {
   me: null, lang: localStorage.getItem('bao_lang') || 'tg',
-  authMode: 'login', authError: '', authBusy: false, loginEmail: '', reset: null, resetTimer: null,
+  authMode: 'login', authError: '', authBusy: false, loginEmail: '', reset: null,
   lesson: null, curriculum: null,
   vocab: { level: '', search: '', page: 1, limit: 10, rows: [], total: 0, pages: 1, loading: false, error: null },
   options: null, checkoutMethod: null, checkoutConsent: false, checkoutBusy: false, checkoutError: '',
@@ -172,8 +172,9 @@ function errMsg(error) {
   const code = error?.code || '';
   const map = {
     INVALID_CREDENTIALS: L('Почта ё рамз нодуруст аст.', 'Неверная почта или пароль.'),
-    INVALID_RESET_CODE: L('Рамз нодуруст ё мӯҳлаташ тамом шудааст. Рамзро тафтиш кунед ё рамзи нав дархост кунед.', 'Неверный или просроченный код. Проверьте код или запросите новый.'),
-    INVALID_RESET_TOKEN: L('Вақти тағйири рамз тамом шуд. Аз нав рамз дархост кунед.', 'Время на смену пароля истекло. Запросите новый код.'),
+    INVALID_RESET_TOKEN: L('Ин пайванд нодуруст, истифодашуда ё кӯҳна шудааст. Пайванди нав дархост кунед.', 'Ссылка недействительна, уже использована или устарела. Запросите новую.'),
+    INVALID_RECOVERY_CODE: L('Рамзи барқарорсозӣ нодуруст аст ё аллакай истифода шудааст.', 'Код восстановления неверный или уже использован.'),
+    EMAIL_NOT_CONFIGURED: L('Фиристодани нома ҳоло танзим нашудааст. Ба маъмури сайт муроҷиат кунед.', 'Отправка писем пока не настроена. Обратитесь к администратору сайта.'),
     PASSWORD_TOO_LONG: L('Рамз хеле дароз аст (ҳадди аксар 200 аломат).', 'Пароль слишком длинный (максимум 200 символов).'),
     ACCOUNT_BLOCKED: L('Ин ҳисоб аз ҷониби соҳиб баста шудааст.', 'Этот аккаунт заблокирован владельцем.'),
     INVALID_2FA_CODE: L('Рамзи 2FA нодуруст аст. Рамзи 6-рақама ё рамзи эҳтиётиро ворид кунед.', 'Неверный код 2FA. Введите 6-значный код или резервный код.'),
@@ -264,10 +265,6 @@ function paymentMethodName(m) { return typeof m.name === 'string' ? m.name : (m.
 function methodIcon(id) { return { visa: 'VISA', mastercard: 'MC', korti_milli: 'КМ', alipay: '支付宝', wechat_pay: '微信', amex: 'AMEX' }[id] || 'PAY'; }
 
 /* ---------- auth ---------- */
-function fmtCountdown(seconds) {
-  const s = Math.max(0, Math.ceil(Number(seconds) || 0));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
 function pwStrength(pw) {
   const p = String(pw || '');
   if (!p) return { score: 0, cls: '', label: L('Ҳадди ақал 8 аломат', 'Минимум 8 символов') };
@@ -287,52 +284,51 @@ function pwStrengthHTML(pw) {
   const s = pwStrength(pw);
   return `<div class="pw-strength ${s.cls}" data-pw-strength><div class="pw-bars">${[1, 2, 3, 4].map((n) => `<i class="${n <= s.score ? 'on' : ''}"></i>`).join('')}</div><span class="pw-label">${esc(s.label)}</span></div>`;
 }
+function pwField(id, name, autocomplete) {
+  return `<div class="pw-field"><input class="input" id="${id}" name="${name}" type="password" autocomplete="${autocomplete}" ${autocomplete === 'new-password' ? 'minlength="8"' : ''} maxlength="200" placeholder="••••••••" required><button type="button" class="pw-toggle" data-action="pw-toggle" data-target="${id}" aria-pressed="false" aria-label="${L('Нишон додани рамз', 'Показать пароль')}">👁</button></div>`;
+}
 function resetStepMeta() {
   const step = state.reset ? state.reset.step : 1;
   const meta = {
-    1: { eyebrow: 'Step 1 — Enter Your Email', title: L('Барқарорсозии рамз', 'Восстановление пароля'), sub: L('Почтаи худро ворид кунед — мо рамзи 6-рақама мефиристем.', 'Введите email, указанный при регистрации, — мы отправим 6-значный код.') },
-    2: { eyebrow: 'Step 2 — Verify Your Email', title: L('Тасдиқи почта', 'Подтверждение email'), sub: L('Рамзи 6-рақамаро аз номаи худ ворид кунед.', 'Введите 6-значный код из письма.') },
-    3: { eyebrow: 'Step 3 — Create New Password', title: L('Рамзи нав', 'Новый пароль'), sub: L('Рамзи нави боэътимод созед ва такрор кунед.', 'Создайте надёжный новый пароль и подтвердите его.') },
-    4: { eyebrow: 'Step 4 — Password Successfully Changed', title: L('Рамз иваз шуд!', 'Пароль изменён!'), sub: L('Ҳоло бо рамзи нав ба ҳисоб дароед.', 'Теперь войдите в аккаунт с новым паролем.') },
+    1: { title: L('Барқарорсозии рамз', 'Восстановление пароля'), sub: L('Почтаи худро ворид кунед — мо пайванди ивази рамзро мефиристем.', 'Введите email, указанный при регистрации, — мы отправим ссылку для смены пароля.') },
+    2: { title: L('Почтаро санҷед', 'Проверьте почту'), sub: L('Пайванд 30 дақиқа амал мекунад.', 'Ссылка действует 30 минут.') },
+    3: { title: L('Рамзи нав', 'Новый пароль'), sub: L('Рамзи нави боэътимод созед ва такрор кунед.', 'Создайте надёжный новый пароль и подтвердите его.') },
+    4: { title: L('Рамз иваз шуд!', 'Пароль изменён!'), sub: L('Ҳоло бо рамзи нав ба ҳисоб дароед.', 'Теперь войдите в аккаунт с новым паролем.') },
   };
   return meta[step] || meta[1];
 }
-function resetStepsHTML(step) {
-  return `<div class="reset-steps" aria-label="Password reset progress">${[1, 2, 3, 4].map((n) => `<span class="reset-step ${n < step ? 'done' : ''} ${n === step ? 'active' : ''}" aria-current="${n === step ? 'step' : 'false'}">${n < step ? '✓' : n}</span>`).join('<i></i>')}</div>`;
-}
 function resetBodyHTML() {
-  const r = state.reset; const step = r.step; const disabled = state.authBusy ? 'disabled' : '';
-  if (step === 1) {
+  const r = state.reset; const disabled = state.authBusy ? 'disabled' : '';
+  const backBtn = `<button type="button" class="btn btn-ghost btn-block" data-action="reset-back-login">← ${L('Бозгашт ба даромад', 'Назад ко входу')}</button>`;
+  if (r.step === 1) {
     return `<form id="reset-email-form" class="stack" novalidate>
       <div class="field"><label for="reset-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="reset-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(r.email || '')}" required></div>
-      <button class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? L('Фиристодам…', 'Отправляем…') : L('Фиристодани рамз', 'Send Code')}</button>
-      <button type="button" class="btn btn-ghost btn-block" data-action="reset-back-login">← ${L('Бозгашт ба даромад', 'Back to login')}</button>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? `<span class="btn-spin"></span>${L('Фиристода истодаем…', 'Отправляем…')}` : L('Фиристодани пайванд', 'Отправить ссылку')}</button>
+      ${backBtn}
     </form>`;
   }
-  if (step === 2) {
-    return `<div class="notice blue mb-2"><span>✉️</span><div>${L('Агар ин почта сабт шуда бошад, мо рамзи 6-рақама фиристодем. Почта ва папкаи Spam-ро тафтиш кунед.', 'Если этот email зарегистрирован, мы отправили 6-значный код. Проверьте почту и папку «Спам».')}</div></div>
-    <form id="reset-code-form" class="stack" novalidate>
-      <div class="field"><label>${L('Почта', 'Email')}</label><div class="reset-email-chip">${esc(r.email)}</div></div>
-      <div class="field"><label for="reset-code">${L('Рамзи 6-рақама', '6-значный код')}</label><input class="input reset-code-input" id="reset-code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="000000" required></div>
-      <div class="reset-timer-row"><span class="tiny muted" data-reset-timer></span><button type="button" class="reset-resend" data-action="reset-resend" data-reset-resend>Resend Code</button></div>
-      <button id="reset-verify-btn" class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? L('Санҷем…', 'Проверяем…') : L('Тасдиқи рамз', 'Verify Code')}</button>
-      <button type="button" class="btn btn-ghost btn-block" data-action="reset-change-email">← ${L('Тағйири почта', 'Change email')}</button>
-    </form>`;
+  if (r.step === 2) {
+    return `<div class="stack">
+      <div class="notice blue" role="status"><span>✉️</span><div>${L('Агар ин почта сабт шуда бошад, мо пайванд фиристодем. Папкаи Spam-ро низ тафтиш кунед.', 'Если этот email зарегистрирован, мы отправили ссылку. Проверьте также папку «Спам».')}</div></div>
+      <div class="reset-email-chip">${esc(r.email)}</div>
+      <button type="button" class="btn btn-ghost btn-block" data-action="reset-change-email">${L('Аз нав фиристодан ё иваз кардани почта', 'Отправить ещё раз или изменить email')}</button>
+      ${backBtn}
+    </div>`;
   }
-  if (step === 3) {
+  if (r.step === 3) {
     return `<form id="reset-password-form" class="stack" novalidate>
-      <div class="field"><label for="reset-new-password">${L('Рамзи нав', 'New Password')}</label><input class="input" id="reset-new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="••••••••" required>${pwStrengthHTML('')}</div>
-      <div class="field"><label for="reset-confirm-password">${L('Тасдиқи рамз', 'Confirm Password')}</label><input class="input" id="reset-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="••••••••" required></div>
-      <div class="tiny muted" data-reset-timer></div>
-      <button id="reset-confirm-btn" class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? L('Нигоҳ медорем…', 'Сохраняем…') : L('Нигоҳ доштани рамзи нав', 'Save New Password')}</button>
-      <button type="button" class="btn btn-ghost btn-block" data-action="reset-back-login">← ${L('Бекор кардан', 'Cancel')}</button>
+      ${r.owner ? `<div class="field"><label for="reset-recovery-code">${L('Рамзи барқарорсозӣ', 'Код восстановления')}</label>${pwField('reset-recovery-code', 'recoveryCode', 'off')}</div>` : ''}
+      <div class="field"><label for="reset-new-password">${L('Рамзи нав', 'Новый пароль')}</label>${pwField('reset-new-password', 'password', 'new-password')}${pwStrengthHTML('')}</div>
+      <div class="field"><label for="reset-confirm-password">${L('Тасдиқи рамз', 'Повторите пароль')}</label>${pwField('reset-confirm-password', 'confirmPassword', 'new-password')}</div>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" ${disabled}>${state.authBusy ? `<span class="btn-spin"></span>${L('Нигоҳ медорем…', 'Сохраняем…')}` : L('Нигоҳ доштани рамзи нав', 'Сохранить новый пароль')}</button>
+      ${r.owner ? backBtn : `<button type="button" class="btn btn-ghost btn-block" data-action="reset-change-email">${L('Дархости пайванди нав', 'Запросить новую ссылку')}</button>${backBtn}`}
     </form>`;
   }
   return `<div class="reset-success">
       <div class="reset-success-icon" aria-hidden="true">✓</div>
-      <div class="notice green"><span>🔐</span><div>${L('Рамзи нав нигоҳ дошта шуд. Ҳама сессияҳои қаблӣ бекор шуданд — ҳоло бо рамзи нав дароед.', 'Новый пароль сохранён. Все предыдущие сессии завершены — теперь войдите с новым паролем.')}</div></div>
+      <div class="notice green" role="status"><span>🔐</span><div>${L('Рамзи нав нигоҳ дошта шуд. Ҳама сессияҳои қаблӣ бекор шуданд.', 'Новый пароль сохранён. Все предыдущие сессии завершены.')}</div></div>
     </div>
-    <button class="btn btn-primary btn-lg btn-block" type="button" data-action="reset-to-login">${L('Бозгашт ба даромад', 'Back to Login')}</button>`;
+    <button class="btn btn-primary btn-lg btn-block" type="button" data-action="reset-to-login">${L('Даромад', 'Войти')}</button>`;
 }
 function authHTML() {
   const isLogin = state.authMode === 'login';
@@ -349,14 +345,14 @@ function authHTML() {
         </form>` : ''}
         <form id="login-form" class="stack ${isLogin && !state.twoFactor ? '' : 'hidden'}" novalidate>
           <div class="field"><label for="login-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="login-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(state.loginEmail || '')}" required></div>
-          <div class="field"><label for="login-password">${L('Рамз', 'Пароль')}</label><input class="input" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
-          <div style="text-align:right;margin-top:-4px"><button type="button" class="auth-link" data-action="forgot-open">Forgot Password?</button></div>
+          <div class="field"><label for="login-password">${L('Рамз', 'Пароль')}</label>${pwField('login-password', 'password', 'current-password')}</div>
+          <div style="text-align:right;margin-top:-4px"><button type="button" class="auth-link" data-action="forgot-open">${L('Рамзро фаромӯш кардед?', 'Забыли пароль?')}</button></div>
           <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Ладем…', 'Входим…') : L('Даромад', 'Войти')}</button>
         </form>
         <form id="register-form" class="stack ${!isLogin && !state.twoFactor ? '' : 'hidden'}" novalidate>
           <div class="field"><label for="reg-name">${L('Ном', 'Имя')}</label><input class="input" id="reg-name" name="name" type="text" autocomplete="name" maxlength="60" placeholder="${L('Масалан: Меҳрӯз', 'Например: Мехруз')}"></div>
           <div class="field"><label for="reg-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="reg-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required></div>
-          <div class="field"><label for="reg-password">${L('Рамз (ҳадди ақал 8 аломат)', 'Пароль (минимум 8 символов)')}</label><input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="••••••••" required></div>
+          <div class="field"><label for="reg-password">${L('Рамз (ҳадди ақал 8 аломат)', 'Пароль (минимум 8 символов)')}</label>${pwField('reg-password', 'password', 'new-password')}${pwStrengthHTML('')}</div>
           <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Сохта истодаем…', 'Создаём…') : L('Сохтани ҳисоб', 'Создать аккаунт')}</button>
         </form>
         <div class="notice auth-note"><span>🔐</span><div>${L('Рамз бо scrypt ҳаш карда мешавад. Сессия дар cookie-и HttpOnly нигоҳ дошта мешавад.', 'Пароль хешируется scrypt. Сессия хранится в HttpOnly-cookie.')}</div></div>`;
@@ -382,7 +378,6 @@ function authHTML() {
       </div>
       <div class="auth-card">
         <div class="auth-mascot">${mascotImg('welcome', '', 'auth')}<div class="mascot-bubble">${L('Салом! Ман BAO ҳастам. Биё чиниро якҷоя омӯзем! 👋', 'Привет! Я BAO. Давай учить китайский вместе! 👋')}</div></div>
-        ${reset ? `${resetStepsHTML(reset.step)}<div class="reset-eyebrow">${meta.eyebrow}</div>` : ''}
         <h2>${heading}</h2>
         <p class="soft">${subtitle}</p>
         ${reset ? '' : `<div class="auth-tabs ${state.twoFactor ? 'hidden' : ''}" role="tablist">
@@ -395,36 +390,8 @@ function authHTML() {
     </section>
   </div>`;
 }
-function stopResetTimer() {
-  if (state.resetTimer) { clearInterval(state.resetTimer); state.resetTimer = null; }
-}
-function updateResetTimerUI() {
-  const r = state.reset; if (!r) return;
-  const now = Date.now();
-  const left = r.expiresAt ? Math.max(0, Math.ceil((r.expiresAt - now) / 1000)) : 0;
-  const resendLeft = r.resendAt ? Math.max(0, Math.ceil((r.resendAt - now) / 1000)) : 0;
-  const tokenLeft = r.tokenExpiresAt ? Math.max(0, Math.ceil((r.tokenExpiresAt - now) / 1000)) : 0;
-  document.querySelectorAll('[data-reset-timer]').forEach((el) => {
-    if (r.step === 2) el.textContent = left > 0 ? L(`Рамз амал мекунад: ${fmtCountdown(left)}`, `Код действует ещё ${fmtCountdown(left)}`) : L('Мӯҳлати рамз (10 дақиқа) тамом шуд. Рамзи нав дархост кунед.', 'Срок действия кода (10 минут) истёк. Запросите новый код.');
-    else if (r.step === 3) el.textContent = tokenLeft > 0 ? L(`Вақти тағйири рамз: ${fmtCountdown(tokenLeft)}`, `Время на смену пароля: ${fmtCountdown(tokenLeft)}`) : L('Вақти тағйири рамз тамом шуд. Рамзи нав дархост кунед.', 'Время на смену пароля истекло. Запросите новый код.');
-  });
-  document.querySelectorAll('[data-reset-resend]').forEach((el) => {
-    el.disabled = resendLeft > 0 || state.authBusy;
-    el.textContent = resendLeft > 0 ? `Resend Code (${resendLeft}s)` : 'Resend Code';
-  });
-  const verifyBtn = document.getElementById('reset-verify-btn');
-  if (verifyBtn && r.step === 2) verifyBtn.disabled = state.authBusy || left <= 0;
-  const confirmBtn = document.getElementById('reset-confirm-btn');
-  if (confirmBtn && r.step === 3) confirmBtn.disabled = state.authBusy || tokenLeft <= 0;
-}
-function startResetTimer() {
-  stopResetTimer();
-  state.resetTimer = setInterval(updateResetTimerUI, 1000);
-  updateResetTimerUI();
-}
 function renderAuth() {
   applyHTML(app, authHTML());
-  if (state.reset && (state.reset.step === 2 || state.reset.step === 3)) startResetTimer(); else stopResetTimer();
   window.scrollTo(0, 0);
 }
 
@@ -2060,23 +2027,26 @@ async function handleAdminAction(action, el) {
 }
 
 /* ---------- password reset actions ---------- */
-async function requestResetCode(email, isResend = false) {
+async function requestResetLink(email) {
   if (state.authBusy) return;
   const clean = String(email || '').trim().toLowerCase();
-  if (state.reset && state.reset.step === 1) state.reset.email = clean;
+  state.reset = { step: 1, email: clean };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) { state.authError = errMsg({ code: 'INVALID_EMAIL' }); renderAuth(); return; }
-  state.authBusy = true; state.authError = '';
-  updateResetTimerUI();
+  state.authBusy = true; state.authError = ''; renderAuth();
   try {
-    const res = await api('/api/auth/password-reset/request', { method: 'POST', body: { email: clean } });
-    const now = Date.now();
-    state.authBusy = false;
-    state.reset = { step: 2, email: clean, expiresAt: now + (Number(res.expiresIn) || 600) * 1000, resendAt: now + (Number(res.resendAfter) || 60) * 1000 };
-    renderAuth();
-    if (isResend) toast(L('Рамзи нав фиристода шуд.', 'Новый код отправлен.'), 'success');
-  } catch (error) {
-    state.authBusy = false; state.authError = errMsg(error); renderAuth();
-  }
+    await api('/api/auth/forgot-password', { method: 'POST', body: { email: clean } });
+    state.reset = { step: 2, email: clean };
+  } catch (error) { state.authError = errMsg(error); }
+  state.authBusy = false; renderAuth();
+}
+// "#reset=<token>" comes from the email; "#owner-recovery" opens the one-time owner procedure.
+function openResetFromHash() {
+  const match = /^#(?:reset=([A-Za-z0-9_-]{20,200})|owner-recovery)$/.exec(location.hash);
+  if (!match) return false;
+  history.replaceState(null, '', location.pathname); // keep the token out of history
+  state.me = null; state.twoFactor = null; state.authError = ''; state.authBusy = false;
+  state.reset = match[1] ? { step: 3, token: match[1] } : { step: 3, owner: true };
+  return true;
 }
 
 /* ---------- event listeners ---------- */
@@ -2089,14 +2059,17 @@ async function onClick(e) {
     if (action === 'auth-tab') { state.authMode = el.dataset.mode === 'register' ? 'register' : 'login'; state.authError = ''; state.twoFactor = null; state.reset = null; await render(); return; }
     if (action === 'twofa-cancel') { state.twoFactor = null; state.authError = ''; state.authBusy = false; renderAuth(); return; }
     if (action === 'forgot-open') { state.reset = { step: 1, email: state.loginEmail || '' }; state.authError = ''; state.authBusy = false; state.twoFactor = null; renderAuth(); return; }
-    if (action === 'reset-back-login' || action === 'reset-to-login') { state.reset = null; stopResetTimer(); state.authMode = 'login'; state.authError = ''; state.authBusy = false; renderAuth(); return; }
+    if (action === 'reset-back-login' || action === 'reset-to-login') { state.reset = null; state.authMode = 'login'; state.authError = ''; state.authBusy = false; renderAuth(); return; }
     if (action === 'reset-change-email') { const email = state.reset?.email || ''; state.reset = { step: 1, email }; state.authError = ''; state.authBusy = false; renderAuth(); return; }
-    if (action === 'reset-resend') { await requestResetCode(state.reset?.email || '', true); return; }
+    if (action === 'pw-toggle') {
+      const input = document.getElementById(el.dataset.target); if (!input) return;
+      const show = input.type === 'password'; input.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', String(show)); return;
+    }
     if (action === 'logout') {
       try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
       state.me = null; state.lesson = null; state.options = null; state.checkoutConsent = false; state.checkoutMethod = null; state.checkoutError = ''; state.checkoutBusy = false;
       state.vocab = { level: '', search: '', page: 1, limit: 10, rows: [], total: 0, pages: 1, loading: false, error: null };
-      state.adminTab = 'overview'; state.adminData = null; state.adminSub = { lessons: 'lessons', payments: 'history', settings: 'providers' }; state.admin2fa = { setup: null, backupCodes: null, disableOpen: false }; state.twoFactor = null; state.reset = null; stopResetTimer(); state.loginEmail = ''; state.authBusy = false; state.editWord = null; state.editWordDraft = null; state.importResult = null; state.payoutResult = null;
+      state.adminTab = 'overview'; state.adminData = null; state.adminSub = { lessons: 'lessons', payments: 'history', settings: 'providers' }; state.admin2fa = { setup: null, backupCodes: null, disableOpen: false }; state.twoFactor = null; state.reset = null; state.loginEmail = ''; state.authBusy = false; state.editWord = null; state.editWordDraft = null; state.importResult = null; state.payoutResult = null;
       history.replaceState(null, '', location.pathname); state.authMode = 'login'; renderAuth(); toast(L('Шумо аз ҳисоб баромадед.', 'Вы вышли из аккаунта.')); return;
     }
     if (action === 'start-level') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
@@ -2156,8 +2129,8 @@ function onInput(e) {
     if (!state.editWordDraft) state.editWordDraft = {}; state.editWordDraft[el.dataset.editField] = el.value;
   } else if (el.dataset.studentExpiry) {
     state.adminExpiryDraft[el.dataset.studentExpiry] = el.value;
-  } else if (el.id === 'reset-new-password') {
-    const box = document.querySelector('[data-pw-strength]'); if (box) box.outerHTML = pwStrengthHTML(el.value);
+  } else if (el.id === 'reset-new-password' || el.id === 'reg-password') {
+    const box = el.closest('.field')?.querySelector('[data-pw-strength]'); if (box) box.outerHTML = pwStrengthHTML(el.value);
   } else if (el.id === 'lesson-word-search') {
     state.lessonWordSearch = el.value;
   }
@@ -2167,35 +2140,27 @@ async function onSubmit(e) {
   const id = form.id;
   if (id === 'reset-email-form') {
     e.preventDefault(); if (state.authBusy) return;
-    await requestResetCode(String(new FormData(form).get('email') || '').trim(), false); return;
-  }
-  if (id === 'reset-code-form') {
-    e.preventDefault(); if (state.authBusy) return;
-    const r = state.reset; if (!r || r.step !== 2) return;
-    const code = String(new FormData(form).get('code') || '').replace(/\D/g, '');
-    if (!/^\d{6}$/.test(code)) { state.authError = L('Рамзи 6-рақамаро ворид кунед.', 'Введите 6-значный код.'); renderAuth(); return; }
-    state.authBusy = true; state.authError = ''; updateResetTimerUI();
-    try {
-      const res = await api('/api/auth/password-reset/verify', { method: 'POST', body: { email: r.email, code } });
-      state.authBusy = false;
-      state.reset = { step: 3, email: r.email, resetToken: res.resetToken, tokenExpiresAt: Date.now() + (Number(res.expiresIn) || 600) * 1000 };
-      renderAuth();
-    } catch (error) { state.authBusy = false; state.authError = errMsg(error); renderAuth(); }
-    return;
+    await requestResetLink(String(new FormData(form).get('email') || '')); return;
   }
   if (id === 'reset-password-form') {
     e.preventDefault(); if (state.authBusy) return;
     const r = state.reset; if (!r || r.step !== 3) return;
     const fd = new FormData(form); const password = String(fd.get('password') || ''); const confirm = String(fd.get('confirmPassword') || '');
-    if (password.length < 8) { state.authError = L('Рамз бояд ҳадди ақал 8 аломат дошта бошад.', 'Пароль должен быть не короче 8 символов.'); renderAuth(); return; }
-    if (password !== confirm) { state.authError = L('Рамзҳо мувофиқат намекунанд.', 'Пароли не совпадают.'); renderAuth(); return; }
-    state.authBusy = true; state.authError = ''; updateResetTimerUI();
+    const recoveryCode = r.owner ? String(fd.get('recoveryCode') || '').trim() : undefined;
+    // Show errors without re-rendering, so the typed values stay in the form.
+    const fail = (message) => {
+      let box = form.querySelector('[data-reset-error]');
+      if (!box) { box = document.createElement('div'); box.className = 'notice red'; box.setAttribute('role', 'alert'); box.setAttribute('data-reset-error', ''); form.prepend(box); }
+      box.textContent = message;
+    };
+    if (password.length < 8) { fail(errMsg({ code: 'WEAK_PASSWORD' })); return; }
+    if (password !== confirm) { fail(L('Рамзҳо мувофиқат намекунанд.', 'Пароли не совпадают.')); return; }
+    state.authBusy = true;
+    const btn = form.querySelector('button[type=submit]'); const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="btn-spin"></span>${L('Нигоҳ медорем…', 'Сохраняем…')}`;
     try {
-      await api('/api/auth/password-reset/confirm', { method: 'POST', body: { resetToken: r.resetToken, password } });
-      state.authBusy = false; state.loginEmail = r.email;
-      state.reset = { step: 4, email: r.email };
-      stopResetTimer(); renderAuth();
-    } catch (error) { state.authBusy = false; state.authError = errMsg(error); renderAuth(); }
+      await api('/api/auth/reset-password', { method: 'POST', body: r.owner ? { recoveryCode, password } : { token: r.token, password } });
+      state.authBusy = false; state.authError = ''; state.reset = { step: 4 }; renderAuth();
+    } catch (error) { state.authBusy = false; btn.disabled = false; btn.innerHTML = label; fail(errMsg(error)); }
     return;
   }
   if (id === 'twofa-form') {
@@ -2206,7 +2171,7 @@ async function onSubmit(e) {
     const btn = form.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = L('Санҷем…', 'Проверяем…'); }
     try {
       const data = await api('/api/auth/2fa', { method: 'POST', body: { challengeToken: state.twoFactor.token, code } });
-      state.me = data; state.twoFactor = null; state.reset = null; stopResetTimer(); state.loginEmail = ''; state.authBusy = false; state.authError = '';
+      state.me = data; state.twoFactor = null; state.reset = null; state.loginEmail = ''; state.authBusy = false; state.authError = '';
       if (!localStorage.getItem('bao_lang')) { state.lang = data.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
       toast(L('Хуш омадед!', 'С возвращением!') + ' 🎉', 'success');
       if (location.hash && location.hash !== '#/' && location.hash !== '#/login') await render(); else navigate('#/home');
@@ -2217,7 +2182,7 @@ async function onSubmit(e) {
     e.preventDefault(); if (state.authBusy) return;
     const fd = new FormData(form); const email = String(fd.get('email') || '').trim(); const password = String(fd.get('password') || '');
     if (!email || !password) { state.authError = L('Почта ва рамзро ворид кунед.', 'Введите почту и пароль.'); renderAuth(); return; }
-    state.authBusy = true; state.authError = '';
+    state.authBusy = true; state.authError = ''; if (id === 'login-form') state.loginEmail = email;
     const btn = form.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = L('Ладем…', 'Загрузка…'); }
     try {
       const data = id === 'login-form'
@@ -2227,7 +2192,7 @@ async function onSubmit(e) {
         state.twoFactor = { token: data.challengeToken }; state.authBusy = false; state.authError = '';
         renderAuth(); return;
       }
-      state.me = data; state.authBusy = false; state.authError = ''; state.reset = null; stopResetTimer(); state.loginEmail = '';
+      state.me = data; state.authBusy = false; state.authError = ''; state.reset = null; state.loginEmail = '';
       if (!localStorage.getItem('bao_lang')) { state.lang = data.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
       toast((id === 'login-form' ? L('Хуш омадед!', 'С возвращением!') : L('Ҳисоб сохта шуд.', 'Аккаунт создан.')) + ' 🎉', 'success');
       if (location.hash && location.hash !== '#/' && location.hash !== '#/login') await render(); else navigate('#/home');
@@ -2357,7 +2322,7 @@ function bindGlobal() {
   document.addEventListener('input', onInput);
   document.addEventListener('submit', onSubmit);
   document.addEventListener('keydown', onKeydown);
-  window.addEventListener('hashchange', () => { render().catch((error) => console.error(error)); });
+  window.addEventListener('hashchange', () => { openResetFromHash(); render().catch((error) => console.error(error)); });
 }
 
 /* ---------- init ---------- */
@@ -2366,7 +2331,7 @@ async function init() {
   preloadMascots();
   try { state.me = await api('/api/me'); } catch { state.me = null; }
   let afterCheckout = false;
-  if (state.me) {
+  if (openResetFromHash()) { /* show the reset form */ } else if (state.me) {
     if (!localStorage.getItem('bao_lang')) { state.lang = state.me.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
     const params = new URLSearchParams(location.search);
     if (params.get('checkout') === 'return') { history.replaceState(null, '', '/#/premium'); afterCheckout = true; }
