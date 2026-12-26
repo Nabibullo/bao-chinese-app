@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#6C151E"/>
+  <rect x="22" y="22" width="468" height="468" rx="96" fill="none" stroke="#F5DABF" stroke-opacity=".28" stroke-width="8"/>
+  <text x="256" y="326" text-anchor="middle" font-size="270" font-weight="700" fill="#F5DABF" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif">宝</text>
+  <circle cx="402" cy="108" r="22" fill="#F5DABF"/>
+</svg>
