@@ -726,7 +726,7 @@ route('GET', '/api/admin/export/payouts.csv', async (ctx) => {
 
 /* ---------- static files ---------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
-const PUBLIC_FILES = new Set(['/index.html', '/bao.js', '/bao.css', '/favicon.svg', '/manifest.webmanifest']);
+const PUBLIC_FILES = new Set(['/index.html', '/bao.js', '/bao.css', '/favicon.svg', '/manifest.webmanifest', '/service-worker.js', '/icons/bao-icon-192.png', '/icons/bao-icon-512.png']);
 function serveStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED' }); return; }
   let rel = pathname === '/' ? '/index.html' : pathname;
