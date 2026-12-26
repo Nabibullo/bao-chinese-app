@@ -551,7 +551,8 @@ async function screenHome() {
     <div class="card-title mt-4 mb-2"><h3 style="font-family:var(--display);font-size:19px">${L('Барномаи омӯзиш', 'Программа обучения')}</h3><span class="pill">HSK 3.0 · 2025</span></div>
     <div class="level-grid">${levelCards}</div>
     ${achievementsHTML(stats, all)}
-    ${upsell}`;
+    ${upsell}
+    ${ceoContactHTML(me.manualPayment, me.user?.email)}`;
 }
 
 /* ---------- learn ---------- */
@@ -871,6 +872,21 @@ function whatsappPremiumLink(manual, email) {
   const message = `Hello! I want to purchase Bao Chinese Premium for ${price} (${days} days). My registered email is: ${email || '[EMAIL]'}.`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
+function ceoContactHTML(manual, email, premiumHelp = false) {
+  const wa = whatsappPremiumLink(manual, email);
+  const message = L(
+    'Агар шумо мустақилона пардохт карда натавонед ё хоҳед, ки обунаро дастӣ фаъол кунед, ба CEO-и Bao Chinese дар WhatsApp ё Instagram нависед. Email-и дар Bao Chinese сабтшудаи худро фиристед. Пас аз мувофиқаи пардохт, Premium дастӣ барои 30 рӯз фаъол карда мешавад.',
+    'Если вы не можете оплатить подписку самостоятельно или хотите оформить её вручную, напишите CEO Bao Chinese в WhatsApp или Instagram. Отправьте email, с которым вы зарегистрированы в Bao Chinese. После согласования оплаты Premium будет вручную активирован на 30 дней.'
+  );
+  return `<section class="card ceo-contact-card">
+    <h3>${premiumHelp ? L('Нужна помощь с оплатой?', 'Кӯмак барои пардохт лозим аст?') : 'CONTACT CEO · BAO CHINESE'}</h3>
+    <p class="small soft">${message}</p>
+    <div class="row wrap ceo-contact-actions">
+      ${wa ? `<a class="btn btn-primary" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+      <a class="btn btn-ghost" href="https://www.instagram.com/nabibullo_china/" target="_blank" rel="noopener">Instagram</a>
+    </div>
+  </section>`;
+}
 const PREMIUM_BENEFITS = [
   'All 540 Chinese lessons.', 'Complete HSK 1–HSK 6.', 'Vocabulary learning.', 'Chinese pronunciation.',
   'Listening exercises.', 'Interactive quizzes.', 'Learning progress tracking.', 'Full access to Premium materials.',
@@ -954,6 +970,7 @@ function premiumHTML(opts, me, requests = []) {
           <a class="btn btn-primary btn-lg" data-wa-premium href="${esc(wa)}" target="_blank" rel="noopener">GET PREMIUM ACCESS</a>
         </div>
         <p class="tiny muted mt-2">Ручная оплата через WhatsApp. Платёжные шлюзы не подключены. Premium открывает только главный администратор после проверки оплаты.</p>
+        ${ceoContactHTML(manual, email, true)}
       </div>
       <div class="premium-membership-mascot">${mascotImg('celebrate')}</div>
     </section>
@@ -1008,7 +1025,8 @@ async function screenProfile() {
         <div class="card"><div class="card-title"><h3>${L('Огоҳиномаҳо', 'Уведомления')}</h3>${(me.notifications || []).some((n) => !n.readAt) ? `<button class="btn btn-ghost btn-sm" data-action="read-notifications">${L('Хондам', 'Прочитано')}</button>` : ''}</div>${notifs}</div>
         <button class="btn btn-danger btn-block" data-action="logout">${L('Баромад аз ҳисоб', 'Выйти из аккаунта')}</button>
       </div>
-    </div>`;
+    </div>
+    ${ceoContactHTML(me.manualPayment, u.email)}`;
 }
 
 /* ---------- admin ---------- */
