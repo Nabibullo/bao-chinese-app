@@ -718,3 +718,10 @@ form.panel-grid { background: #fffaf3; border: 1px dashed var(--line-strong); bo
   .membership-card .row.wrap .btn { flex: 1 1 100%; justify-content: center; }
 }
 
+
+/* CEO social contacts */
+.ceo-contact-card { margin-top: 18px; }
+.ceo-contact-card h3 { font-family: var(--display); font-size: 17px; margin: 0 0 8px; }
+.ceo-contact-card p { max-width: 760px; margin-bottom: 12px; line-height: 1.6; }
+.ceo-contact-actions { gap: 8px; }
+@media (max-width: 560px) { .ceo-contact-actions .btn { flex: 1 1 100%; justify-content: center; } }
