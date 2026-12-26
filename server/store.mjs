@@ -318,6 +318,16 @@ CREATE TABLE IF NOT EXISTS password_reset_codes (
 );
 CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_codes(user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_password_reset_token ON password_reset_codes(reset_token_hash);
+-- Rollback: DROP TABLE password_reset_tokens;
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  request_ip TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user ON password_reset_tokens(user_id);
 CREATE TABLE IF NOT EXISTS password_reset_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email_hash TEXT NOT NULL,
@@ -523,35 +533,20 @@ export function updateUser(userId, fields) {
   return { user: publicUser(getUserById(userId)) };
 }
 
-/* ---------- password recovery (email verification code) ---------- */
-export const RESET_CODE_TTL_MS = 10 * 60 * 1000;
-export const RESET_TOKEN_TTL_MS = 10 * 60 * 1000;
-const RESET_CODE_MAX_ATTEMPTS = 5;
+/* ---------- password recovery (emailed one-time link) ---------- */
+export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 const RESET_RESEND_COOLDOWN_MS = 60 * 1000;
 const RESET_EMAIL_LIMIT = 5;
 const RESET_EMAIL_WINDOW_MS = 15 * 60 * 1000;
 const RESET_IP_LIMIT = 20;
 const RESET_REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000;
+export const OWNER_RECOVERY_MIN_LENGTH = 32;
 
-function hashResetCode(code, saltHex = null) {
-  const salt = saltHex ? Buffer.from(saltHex, 'hex') : crypto.randomBytes(16);
-  const hash = crypto.scryptSync(String(code), salt, 32);
-  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
-}
-function verifyResetCodeHash(code, stored) {
-  try {
-    const [scheme, saltHex, hashHex] = String(stored).split('$');
-    if (scheme !== 'scrypt' || !saltHex || !hashHex) return false;
-    const expected = Buffer.from(hashHex, 'hex');
-    const actual = crypto.scryptSync(String(code), Buffer.from(saltHex, 'hex'), expected.length);
-    return crypto.timingSafeEqual(expected, actual);
-  } catch { return false; }
-}
 function resetEmailHash(email) {
   return sha256(`bao-password-reset:${String(email || '').trim().toLowerCase()}`);
 }
 export function isPasswordResetEligible(user) {
-  return Boolean(user && !isOwner(user) && (user.status || 'active') === 'active');
+  return Boolean(user && (user.status || 'active') === 'active');
 }
 
 /* Persistent throttle for every email (registered or not), so responses cannot reveal an account. */
@@ -577,77 +572,69 @@ export function passwordResetRequestGate(email, ip = null) {
   return { ok: true };
 }
 
-export function createPasswordResetCode(userId, { ip = null } = {}) {
-  const user = getUserById(userId);
-  if (!isPasswordResetEligible(user)) return { error: 'NOT_ELIGIBLE' };
+export function createPasswordResetToken(userId, { ip = null } = {}) {
+  const token = crypto.randomBytes(32).toString('base64url');
   const now = nowIso();
-  const expiresAt = new Date(Date.now() + RESET_CODE_TTL_MS).toISOString();
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  const codeHash = hashResetCode(code);
+  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString();
+  // A new link cancels every older link of this user.
+  db.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL').run(now, userId);
+  db.prepare('INSERT INTO password_reset_tokens (token_hash, user_id, expires_at, request_ip, created_at) VALUES (?,?,?,?,?)')
+    .run(sha256(token), userId, expiresAt, ip, now);
+  return { token, expiresAt };
+}
+
+function passwordProblem(password) {
+  if (password.length < 8) return 'WEAK_PASSWORD';
+  if (password.length > 200) return 'PASSWORD_TOO_LONG';
+  return null;
+}
+// Changes only password_hash and signs the account out everywhere. Role, status and Premium stay untouched.
+function replacePassword(userId, password, extra = null) {
+  const passwordHash = hashPassword(password);
+  const now = nowIso();
   db.exec('BEGIN');
   try {
-    // A new code cancels every older code and every older verified reset session for this user.
-    db.prepare('UPDATE password_reset_codes SET used_at = COALESCE(used_at, ?), reset_used_at = COALESCE(reset_used_at, ?), reset_token_hash = NULL WHERE user_id = ?').run(now, now, userId);
-    db.prepare('INSERT INTO password_reset_codes (user_id, code_hash, expires_at, attempts, max_attempts, request_ip, created_at) VALUES (?,?,?,0,?,?,?)')
-      .run(userId, codeHash, expiresAt, RESET_CODE_MAX_ATTEMPTS, ip, now);
-    db.prepare('DELETE FROM password_reset_codes WHERE created_at < ? AND (used_at IS NOT NULL OR expires_at < ?)').run(new Date(Date.now() - 7 * 86400000).toISOString(), now);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM login_challenges WHERE user_id = ?').run(userId);
+    db.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL').run(now, userId);
+    extra?.();
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
-  return { code, expiresAt, ttlSeconds: RESET_CODE_TTL_MS / 1000 };
 }
 
-export function verifyPasswordResetCode(email, code, { ip = null } = {}) {
-  const user = findUserByEmail(email);
-  if (!isPasswordResetEligible(user)) return { error: 'INVALID_RESET_CODE' };
-  const now = nowIso();
-  const row = db.prepare('SELECT * FROM password_reset_codes WHERE user_id = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1').get(user.id);
-  if (!row) return { error: 'INVALID_RESET_CODE' };
-  if (row.expires_at <= now || row.attempts >= row.max_attempts) {
-    db.prepare('UPDATE password_reset_codes SET used_at = COALESCE(used_at, ?), reset_used_at = COALESCE(reset_used_at, ?), reset_token_hash = NULL WHERE id = ?').run(now, now, row.id);
-    return { error: 'INVALID_RESET_CODE' };
-  }
-  const cleanCode = String(code || '').trim();
-  if (!/^\d{6}$/.test(cleanCode) || !verifyResetCodeHash(cleanCode, row.code_hash)) {
-    const attempts = row.attempts + 1;
-    if (attempts >= row.max_attempts) {
-      db.prepare('UPDATE password_reset_codes SET attempts = ?, used_at = ?, reset_used_at = ?, reset_token_hash = NULL WHERE id = ?').run(attempts, now, now, row.id);
-    } else {
-      db.prepare('UPDATE password_reset_codes SET attempts = ? WHERE id = ?').run(attempts, row.id);
-    }
-    return { error: 'INVALID_RESET_CODE', locked: attempts >= row.max_attempts };
-  }
-  const resetToken = crypto.randomBytes(32).toString('hex');
-  const resetExpiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString();
-  // The code is one-time: it is marked used immediately after successful verification.
-  db.prepare('UPDATE password_reset_codes SET used_at = ?, reset_token_hash = ?, reset_expires_at = ?, reset_used_at = NULL WHERE id = ?')
-    .run(now, sha256(resetToken), resetExpiresAt, row.id);
-  return { ok: true, resetToken, expiresAt: resetExpiresAt, ttlSeconds: RESET_TOKEN_TTL_MS / 1000, userId: user.id };
-}
-
-export function completePasswordReset(resetToken, newPassword, { ip = null } = {}) {
-  const tokenHash = sha256(String(resetToken || ''));
-  const now = nowIso();
-  const row = db.prepare(`SELECT r.*, u.email AS user_email FROM password_reset_codes r JOIN users u ON u.id = r.user_id
-    WHERE r.reset_token_hash = ? AND r.reset_used_at IS NULL AND r.reset_expires_at > ? ORDER BY r.id DESC LIMIT 1`).get(tokenHash, now);
+export function completePasswordReset(token, newPassword, { ip = null } = {}) {
+  const row = db.prepare('SELECT user_id FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
+    .get(sha256(String(token || '')), nowIso());
   if (!row) return { error: 'INVALID_RESET_TOKEN' };
   const user = getUserById(row.user_id);
   if (!isPasswordResetEligible(user)) return { error: 'INVALID_RESET_TOKEN' };
   const password = String(newPassword || '');
-  if (password.length < 8) return { error: 'WEAK_PASSWORD' };
-  if (password.length > 200) return { error: 'PASSWORD_TOO_LONG' };
-  const passwordHash = hashPassword(password);
-  db.exec('BEGIN');
-  try {
-    // Only the password changes. Role, account status and Premium access stay untouched.
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, user.id);
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
-    db.prepare('DELETE FROM login_challenges WHERE user_id = ?').run(user.id);
-    db.prepare('UPDATE password_reset_codes SET reset_used_at = COALESCE(reset_used_at, ?), used_at = COALESCE(used_at, ?), reset_token_hash = NULL WHERE user_id = ?')
-      .run(now, now, user.id);
-    db.exec('COMMIT');
-  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  const problem = passwordProblem(password);
+  if (problem) return { error: problem };
+  replacePassword(user.id, password);
   audit(user.id, 'auth.password_reset_completed', 'user', user.id, { sessionsRevoked: true, roleUnchanged: true }, ip);
-  return { ok: true, userId: user.id, email: user.email };
+  return { ok: true };
+}
+
+/*
+ * One-time owner recovery without email or a shell: whoever controls the Railway project sets
+ * OWNER_RECOVERY_CODE (32+ random characters) and uses it once. It only changes the password of the
+ * existing owner account; it never creates an account and never turns off 2FA.
+ */
+export function completeOwnerRecovery(code, newPassword, { ip = null } = {}) {
+  const secret = String(process.env.OWNER_RECOVERY_CODE || '').trim();
+  if (secret.length < OWNER_RECOVERY_MIN_LENGTH) return { error: 'INVALID_RECOVERY_CODE' };
+  const digest = sha256(secret);
+  const matches = crypto.timingSafeEqual(Buffer.from(sha256(String(code || '').trim())), Buffer.from(digest));
+  const owner = findUserByEmail(OWNER_EMAIL);
+  if (!matches || !owner || getSetting('security.owner_recovery_used')?.digest === digest) return { error: 'INVALID_RECOVERY_CODE' };
+  const password = String(newPassword || '');
+  const problem = passwordProblem(password);
+  if (problem) return { error: problem };
+  replacePassword(owner.id, password, () => setSetting('security.owner_recovery_used', { digest, usedAt: nowIso() }));
+  audit(owner.id, 'owner.recovery_code_used', 'user', owner.id, { sessionsRevoked: true }, ip);
+  return { ok: true };
 }
 
 /* ---------- billing core ---------- */

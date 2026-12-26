@@ -16,10 +16,9 @@ import {
   adminSetStudentStatus, adminGrantPremiumByEmail, adminGrantAction, adminGetGrants, adminReturnToFree,
   adminLevels, adminSetLevelAccess, adminAnalytics, getOwnerTwoFactorState, startOwnerTwoFactorSetup, enableOwnerTwoFactor,
   disableOwnerTwoFactor, createLoginChallenge, verifyLoginChallenge,
-  passwordResetRequestGate, createPasswordResetCode, verifyPasswordResetCode, completePasswordReset, isPasswordResetEligible,
-  RESET_CODE_TTL_MS, RESET_TOKEN_TTL_MS,
+  passwordResetRequestGate, createPasswordResetToken, completePasswordReset, completeOwnerRecovery, isPasswordResetEligible,
 } from './server/store.mjs';
-import { mailerConfigured, sendPasswordResetCode, mailErrorCode } from './server/mailer.mjs';
+import { mailerConfig, mailerConfigured, sendPasswordResetLink, mailErrorCode } from './server/mailer.mjs';
 import {
   startCheckout, verifyAndHandlePaddleWebhook, handleAlifCallback, cancelPremium, updatePaymentMethod,
   runRenewalScheduler, startScheduler, getRetryPolicy, providerRuntimeInfo, adminCancelSubscription,
@@ -83,7 +82,8 @@ function sessionToken(req) {
   if (auth && auth.startsWith('Bearer ')) return auth.slice(7).trim();
   return parseCookies(req)[COOKIE] || null;
 }
-function clientIp(req) { return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); }
+// Railway's edge sets X-Real-IP. The first X-Forwarded-For entry is chosen by the client, so never trust it.
+function clientIp(req) { return String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress || '').trim(); }
 function originOf(req) {
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
   return `${proto}://${req.headers.host || `localhost:${PORT}`}`;
@@ -198,54 +198,43 @@ route('POST', '/api/auth/logout', async (ctx) => {
   return { ok: true };
 });
 
-/* --- password reset (email one-time code) --- */
+/* --- password reset (emailed link) --- */
 const RESET_GENERIC = {
   ok: true,
-  message: 'If this email is registered, a verification code has been sent. It expires in 10 minutes.',
-  expiresIn: RESET_CODE_TTL_MS / 1000,
+  message: 'If this email is registered, a reset link has been sent. It expires in 30 minutes.',
   resendAfter: 60,
 };
-route('POST', '/api/auth/password-reset/request', async (ctx) => {
+route('POST', '/api/auth/forgot-password', async (ctx) => {
   const cleanEmail = String(ctx.body?.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) || cleanEmail.length > 254) throw new HttpError(400, 'INVALID_EMAIL');
-  // The same persistent throttle is used for known, unknown, blocked and owner emails.
+  // Same answer for every address while email is off, so it reveals nothing about accounts.
+  const mail = mailerConfig();
+  if (!mail.configured) throw new HttpError(503, 'EMAIL_NOT_CONFIGURED');
+  // The same persistent throttle is used for known, unknown and blocked emails.
   const gate = passwordResetRequestGate(cleanEmail, ctx.ip);
   if (!gate.ok) throw new HttpError(429, 'RATE_LIMITED', { retryAfter: gate.retryAfter });
   const user = findUserByEmail(cleanEmail);
-  if (isOwner(user)) {
-    // The owner has a separate recovery process on the server (npm run owner:recover). Never email a web reset code for it.
-    audit(user.id, 'auth.password_reset_owner_blocked', 'user', user.id, { email: cleanEmail }, ctx.ip);
-    return RESET_GENERIC;
-  }
   if (!isPasswordResetEligible(user)) return RESET_GENERIC;
-  const created = createPasswordResetCode(user.id, { ip: ctx.ip });
-  if (created.error) return RESET_GENERIC;
-  audit(user.id, 'auth.password_reset_requested', 'user', user.id, { email: cleanEmail, expiresAt: created.expiresAt }, ctx.ip);
-  // Send asynchronously so response timing does not reveal whether the email exists.
-  sendPasswordResetCode(cleanEmail, created.code).catch((error) => {
+  const created = createPasswordResetToken(user.id, { ip: ctx.ip });
+  audit(user.id, 'auth.password_reset_requested', 'user', user.id, { expiresAt: created.expiresAt }, ctx.ip);
+  // The link uses APP_BASE_URL (never the request's Host header) and keeps the token in the #fragment, out of access logs.
+  // Sent in the background so response timing does not reveal whether the email exists.
+  sendPasswordResetLink(cleanEmail, `${mail.baseUrl}/#reset=${created.token}`).catch((error) => {
     console.error('[bao] password reset email failed:', mailErrorCode(error));
     audit(user.id, 'auth.password_reset_mail_failed', 'user', user.id, { error: mailErrorCode(error) }, ctx.ip);
   });
   return RESET_GENERIC;
 });
-route('POST', '/api/auth/password-reset/verify', async (ctx) => {
-  rateLimit(`reset-verify:${ctx.ip}`, 40, 15 * 60 * 1000);
-  const cleanEmail = String(ctx.body?.email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) || cleanEmail.length > 254) throw new HttpError(400, 'INVALID_EMAIL');
-  const result = verifyPasswordResetCode(cleanEmail, ctx.body?.code);
+route('POST', '/api/auth/reset-password', async (ctx) => {
+  rateLimit(`reset-password:${ctx.ip}`, 20, 15 * 60 * 1000);
+  const { token, recoveryCode, password } = ctx.body || {};
+  const result = recoveryCode !== undefined
+    ? completeOwnerRecovery(recoveryCode, password, { ip: ctx.ip })
+    : completePasswordReset(token, password, { ip: ctx.ip });
   if (result.error) {
-    audit(null, 'auth.password_reset_failed', 'user', null, { email: cleanEmail.slice(0, 80) }, ctx.ip);
+    audit(null, 'auth.password_reset_failed', 'user', null, { error: result.error }, ctx.ip);
     throw new HttpError(400, result.error);
   }
-  audit(result.userId, 'auth.password_reset_verified', 'user', result.userId, { email: cleanEmail }, ctx.ip);
-  return { ok: true, resetToken: result.resetToken, expiresAt: result.expiresAt, expiresIn: result.ttlSeconds };
-});
-route('POST', '/api/auth/password-reset/confirm', async (ctx) => {
-  const result = completePasswordReset(String(ctx.body?.resetToken || ''), String(ctx.body?.password || ''), { ip: ctx.ip });
-  if (result.error === 'INVALID_RESET_TOKEN') throw new HttpError(400, 'INVALID_RESET_TOKEN');
-  if (result.error === 'WEAK_PASSWORD') throw new HttpError(400, 'WEAK_PASSWORD');
-  if (result.error === 'PASSWORD_TOO_LONG') throw new HttpError(400, 'PASSWORD_TOO_LONG');
-  if (result.error) throw new HttpError(400, result.error);
   clearSessionCookie(ctx.req, ctx.res);
   return { ok: true, message: 'Password changed. Please log in with your new password.' };
 });

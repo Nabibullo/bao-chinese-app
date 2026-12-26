@@ -11,14 +11,10 @@
     "start": "node server.mjs",
     "dev": "node server.mjs",
     "build:site": "node scripts/build-static.mjs",
-    "smtp:test": "node scripts/test-smtp.mjs",
+    "email:test": "node scripts/test-smtp.mjs",
     "owner:recover": "node scripts/owner-recovery.mjs"
   },
-  "engines": {
-    "node": "24.x"
-  },
   "dependencies": {
-    "exceljs": "^4.4.0",
-    "nodemailer": "^7.0.13"
+    "exceljs": "^4.4.0"
   }
 }
