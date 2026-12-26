@@ -44,7 +44,7 @@ Adds one table, `password_reset_tokens`. Reverse with `DROP TABLE password_reset
 ## Remaining manual actions, in this order
 
 1. **Back up production** with `bao-backup.mjs` and note the printed counts. Do not merge or change service variables before this.
-2. Add a Railway volume mounted at `/app/storage`.
+2. Add a Railway volume mounted at `/app/storage` (no extra variable needed; `DEPLOYMENT.md` also describes `/data` with `BAO_STORAGE_DIR=/data`).
 3. Restore the backup into the volume if the current data matters (needs the Railway CLI on a computer). Otherwise the app starts with an empty database.
 4. Set `OWNER_RECOVERY_CODE` (32+ random characters) on the service.
 5. Merge the pull request.
