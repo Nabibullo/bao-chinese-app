@@ -37,11 +37,15 @@ Set these in Railway → Service → Variables:
 | `GMAIL_USER` | Yes | Official Bao Chinese Gmail address. |
 | `GMAIL_APP_PASSWORD` | Yes | Google App Password, 16 characters (spaces are removed automatically). |
 | `CORS_ORIGINS` | Yes for GitHub Pages / Netlify | Comma-separated allowed frontend origins, e.g. `https://nabibullo.github.io,https://baochinese.netlify.app`. No trailing slash. Cookies become `SameSite=None; Secure` only for these origins. |
+| `WHATSAPP_NUMBER` | Optional | WhatsApp number for manual Bao Chinese Premium purchases, digits only. Default `992908802800`. Also used by `npm run build:site` for the public site. |
+| `BAO_PREMIUM_DAYS` | Optional | Premium duration in days for the public static build. Default `30`. The backend uses 30 days. |
 | `BAO_SCHEDULER_MINUTES` | Optional | Default `15`. Subscription renewal scheduler interval. |
 | `PORT` | Railway sets it | The server binds to `0.0.0.0` and uses `PORT` automatically. |
 | `BAO_ADMIN_PASSWORD` | Optional, first start only | Initial owner password when the database has no users. Leave unset in production after the owner exists. |
 
 Do not set Paddle/Alif keys as Railway variables: payment provider settings are configured in the admin panel and stored encrypted in the database. Do not add `BAO_PADDLE_API_BASE` in production.
+
+Manual Premium payments (`$6.50 / 30 days`) work through WhatsApp without Paddle or Alif. The owner checks the payment and grants Premium in Admin → Payments → MANUAL PAYMENTS. The first server start applies migration `2026-12-manual-premium-v1`: only HSK 1 lessons 1–15 are free; HSK 1 lessons 16–30 and HSK 2–6 become Premium; `freeMode` is set to `false`. See `PREMIUM_MEMBERSHIP_SPEC.md`.
 
 ### Database on the volume
 
@@ -62,11 +66,12 @@ BAO_PUBLIC_URL="https://YOUR-RAILWAY-DOMAIN" npm run build:site
 ```
 
 - `BAO_PUBLIC_URL` becomes `apiBase` in `docs/assets/site-config.js`. It is public, not a secret.
+- `WHATSAPP_NUMBER` sets the public WhatsApp number in `docs/assets/site-config.js` (default `992908802800`).
 - Commit the regenerated `docs/` folder.
 - GitHub → repository → Settings → Pages → Source: **GitHub Actions**.
 - GitHub → repository → Settings → Secrets and variables → Actions → Variables: add `BAO_PUBLIC_URL` = `https://YOUR-RAILWAY-DOMAIN`. The workflow template is `deploy/github-pages.yml`; copy it to `.github/workflows/pages.yml` in GitHub (web UI: Actions → New workflow, or a token with `workflow` scope). It injects `BAO_PUBLIC_URL` into `docs/assets/site-config.js` before publishing `docs/` on push to `main`, so login, password recovery, Premium links and `/api/me` checks point to Railway.
 - If you use Netlify instead, set the publish directory to `docs` and no build command is needed; rebuild `docs/` locally with `BAO_PUBLIC_URL` or set `apiBase` in `docs/assets/site-config.js` before publishing.
-- Rebuild `docs/` again whenever lessons or free-lesson access change. Rebuild (or re-run the Pages workflow) when the backend URL changes.
+- Rebuild `docs/` again whenever lessons or free-lesson access change. Rebuild (or re-run the Pages workflow) when the backend URL or `WHATSAPP_NUMBER` changes.
 
 ## 4. Password recovery security summary
 

@@ -46,6 +46,10 @@ copyFileSync(join(STATIC_SRC, 'site.js'), join(OUT, 'assets', 'site.js'));
 
 /* ---------- client config (contacts, socials, Premium, payment) ---------- */
 const waDigits = String(SITE.contacts.whatsapp || '').replace(/\D/g, '');
+const premiumDays = SITE.premium.durationDays || 30;
+const premiumWaUrl = (email = '[EMAIL]') => waDigits
+  ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hello! I want to purchase Bao Chinese Premium for ${SITE.premium.price} (${premiumDays} days). My registered email is: ${email}.`)}`
+  : '';
 const clientConfig = {
   apiBase: API_BASE,
   social: {
@@ -59,10 +63,14 @@ const clientConfig = {
     whatsapp: waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(SITE.contacts.whatsappMessage)}` : '',
   },
   premium: {
+    name: 'BAO CHINESE PREMIUM',
+    tagline: 'Unlock Your Full Chinese Learning Journey!',
     price: SITE.premium.price,
     currency: SITE.premium.currency,
-    durationDays: SITE.premium.durationDays,
+    durationDays: premiumDays,
     freeMaxLesson: SITE.premium.freeMaxLesson,
+    whatsappNumber: waDigits,
+    benefits: ['All 540 Chinese lessons.', 'Complete HSK 1–HSK 6.', 'Vocabulary learning.', 'Chinese pronunciation.', 'Listening exercises.', 'Interactive quizzes.', 'Learning progress tracking.', 'Full access to Premium materials.'],
   },
   payment: {
     provider: SITE.payment.provider,
@@ -466,33 +474,43 @@ writeFileSync(join(OUT, 'index.html'), pageShell({
 }), 'utf8');
 
 /* ---------- premium page ---------- */
+const premiumSteps = [
+  'Откройте страницу Premium и проверьте цену $6.50 / 30 Days.',
+  'Нажмите GET PREMIUM ACCESS — откроется WhatsApp администратора.',
+  'Отправьте сообщение о покупке Premium (ваш email уже подставлен).',
+  'Администратор сообщит способы оплаты.',
+  'Переведите $6.50 (30 дней).',
+  'Отправьте подтверждение оплаты (скриншот или чек) в WhatsApp.',
+  'При желании загрузите скриншот в личном кабинете — заявка получит статус Pending.',
+  'Администратор самостоятельно проверит поступление денег.',
+  'После проверки администратор нажмёт Grant Premium или Renew Premium в разделе MANUAL PAYMENTS.',
+  'Premium активируется на 30 дней; при продлении следующий период начнётся после текущей даты окончания.',
+];
 const premiumBody = `    <nav class="crumbs" aria-label="Навигация"><a href="index.html">Главная</a><span>/</span><span>Premium Membership</span></nav>
-    <section class="hero">
-      <div>
+    <section class="premium-membership-card">
+      <div class="premium-membership-copy">
         <div class="eyebrow">Premium Membership</div>
-        <h1>Все ${lessons.length} уроков HSK 1–6</h1>
-        <p>Один доступ ко всем уровням, тренажёрам, примерам и озвучке. Первые ${SITE.premium.freeMaxLesson} уроков HSK 1 остаются бесплатными для всех.</p>
-        <div class="price-tag"><b>${esc(SITE.premium.price)}</b><span>${esc(SITE.premium.currency)}</span></div>
-        <div class="hero-cta">
-          <button class="btn btn-primary btn-lg" type="button" data-upgrade>Upgrade to Premium — ${esc(SITE.premium.price)} ${esc(SITE.premium.currency)}</button>
-          <a class="btn btn-ghost btn-lg" href="#compare">Сравнить Free и Premium</a>
+        <h1>BAO CHINESE PREMIUM</h1>
+        <p class="premium-tagline">Unlock Your Full Chinese Learning Journey!</p>
+        <div class="premium-price">$6.50 <span>/ 30 Days</span></div>
+        <ul class="premium-benefits">
+          <li>All 540 Chinese lessons.</li><li>Complete HSK 1–HSK 6.</li><li>Vocabulary learning.</li><li>Chinese pronunciation.</li><li>Listening exercises.</li><li>Interactive quizzes.</li><li>Learning progress tracking.</li><li>Full access to Premium materials.</li>
+        </ul>
+        <div class="row wrap mt-3">
+          <a class="btn btn-primary btn-lg" data-wa-premium href="${esc(premiumWaUrl())}" target="_blank" rel="noopener">GET PREMIUM ACCESS</a>
+          <a class="btn btn-ghost btn-lg" href="#compare">Free и Premium</a>
         </div>
-        <p class="tiny muted mt-2">Вход, восстановление пароля и проверка подписки работают через защищённый API Bao Chinese. Premium открывается только после подтверждения оплаты.</p>
-        <div class="notice hidden" id="payment-notice" role="status">
-          <b>Онлайн-оплата ещё не подключена.</b>
-          <p class="small mt-1">Напишите мне в Telegram или WhatsApp — помогу оформить Premium и сообщу, когда оплата откроется на сайте.</p>
-          <div class="contact-btns mt-2">${contactButtons()}</div>
-        </div>
+        <p class="tiny muted mt-2">Ручная оплата через WhatsApp. Платёжные шлюзы не подключены. Premium открывает только главный администратор после проверки оплаты.</p>
       </div>
-      <div class="hero-mascot"><img src="assets/mascot/bao-celebrate.webp" alt="BAO — талисман BAO CHINESE" width="220" height="220"></div>
+      <div class="premium-membership-mascot"><img src="assets/mascot/bao-celebrate.webp" alt="BAO — талисман BAO CHINESE" width="220" height="220"></div>
     </section>
     <section class="card status-card" id="status" aria-label="Статус подписки">
       <div class="row between wrap">
         <div class="grow">
-          <div class="eyebrow">Статус подписки</div>
-          <h2 id="status-title">Ваш план: Free</h2>
-          <p class="soft small mt-1" id="status-text">Открыты HSK 1, уроки 1–${SITE.premium.freeMaxLesson}. Premium открывает все ${lessons.length} уроков.</p>
-          <p class="tiny muted mt-1" id="status-expiry">Срок действия подписки: настраивается (${SITE.premium.durationDays ? `${SITE.premium.durationDays} дн.` : 'без ограничения срока до настройки'}).</p>
+          <div class="eyebrow">MY PREMIUM MEMBERSHIP</div>
+          <h2 id="status-title">Subscription Status: FREE</h2>
+          <p class="soft small mt-1" id="status-text">Открыты HSK 1, уроки 1–${SITE.premium.freeMaxLesson}. Premium открывает все ${lessons.length} уроков на 30 дней.</p>
+          <p class="tiny muted mt-1" id="status-expiry">Войдите в аккаунт, чтобы увидеть дату активации, окончания и остаток дней.</p>
         </div>
         <span class="badge" id="status-badge">FREE</span>
       </div>
@@ -502,9 +520,12 @@ const premiumBody = `    <nav class="crumbs" aria-label="Навигация"><a 
         <a class="btn btn-ghost" href="lessons/hsk1-01.html">Учить бесплатные уроки</a>
         <a class="btn btn-ghost" href="premium-success.html">Проверить оплату</a>
       </div>
+      <div class="row wrap mt-3">
+        <a class="btn btn-gold" data-wa-premium href="${esc(premiumWaUrl())}" target="_blank" rel="noopener">RENEW PREMIUM — $6.50</a>
+      </div>
     </section>
     <section id="compare">
-      <div class="section-title"><h2>Free и Premium</h2><span class="badge gold">${esc(SITE.premium.price)} ${esc(SITE.premium.currency)}</span></div>
+      <div class="section-title"><h2>Free и Premium</h2><span class="badge gold">$6.50 / 30 Days</span></div>
       <div class="plan-grid">
         <article class="plan-card">
           <header><span class="badge green">Free</span><h3>Бесплатный доступ</h3><div class="plan-price">$0</div></header>
@@ -520,28 +541,25 @@ const premiumBody = `    <nav class="crumbs" aria-label="Навигация"><a 
           <a class="btn btn-ghost btn-lg" href="lessons/hsk1-01.html">Начать бесплатно</a>
         </article>
         <article class="plan-card premium">
-          <header><span class="badge gold">${ICON_LOCK} Premium</span><h3>Premium Membership</h3><div class="plan-price">${esc(SITE.premium.price)} <small>${esc(SITE.premium.currency)}</small></div></header>
+          <header><span class="badge gold">${ICON_LOCK} Premium</span><h3>BAO CHINESE PREMIUM</h3><div class="plan-price">$6.50 <small>/ 30 Days</small></div></header>
           <ul class="plan-list">
-            <li class="yes">Все ${lessons.length} уроков HSK 1–6</li>
-            <li class="yes">Все тренажёры и упражнения</li>
-            <li class="yes">Аудиопроизношение слов</li>
-            <li class="yes">Примеры, переводы RU/TG и пиньинь</li>
-            <li class="yes">Полный доступ к учебным материалам</li>
-            <li class="yes">Прогресс в вашем браузере</li>
-            <li class="yes">Срок действия подписки — настраиваемый</li>
+            <li class="yes">All 540 Chinese lessons.</li>
+            <li class="yes">Complete HSK 1–HSK 6.</li>
+            <li class="yes">Vocabulary learning.</li>
+            <li class="yes">Chinese pronunciation.</li>
+            <li class="yes">Listening exercises.</li>
+            <li class="yes">Interactive quizzes.</li>
+            <li class="yes">Learning progress tracking.</li>
+            <li class="yes">Full access to Premium materials.</li>
           </ul>
-          <button class="btn btn-primary btn-lg" type="button" data-upgrade>Upgrade to Premium — ${esc(SITE.premium.price)} ${esc(SITE.premium.currency)}</button>
+          <a class="btn btn-primary btn-lg" data-wa-premium href="${esc(premiumWaUrl())}" target="_blank" rel="noopener">GET PREMIUM ACCESS</a>
         </article>
       </div>
     </section>
     <section class="card" id="payment-info">
-      <h2>Как оформить Premium</h2>
-      <ol class="steps mt-2">
-        <li>Нажмите <b>Upgrade to Premium</b>.</li>
-        <li>Оплатите ${esc(SITE.premium.price)} ${esc(SITE.premium.currency)} на защищённой странице платёжного сервиса.</li>
-        <li>После подтверждения оплаты подписка проверяется через защищённый API и Premium открывается в вашем личном кабинете на сервере.</li>
-      </ol>
-      <p class="small soft mt-3">Оплата ещё не подключена? Напишите мне в Telegram или WhatsApp — помогу оформить Premium и сообщу, когда оплата откроется.</p>
+      <h2>How to buy Premium</h2>
+      <ol class="steps mt-2">${premiumSteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+      <p class="small soft mt-3">Скриншот клиента не активирует Premium автоматически. Только главный администратор проверяет поступление денег и выдаёт доступ на 30 дней. При повторной оплате нажмите Renew Premium — новый срок начнётся после текущей даты окончания.</p>
       <div class="contact-btns mt-3">${contactButtons()}</div>
     </section>
 ${followCard()}`;
@@ -558,10 +576,10 @@ writeFileSync(join(OUT, 'premium.html'), pageShell({
 const successBody = `    <nav class="crumbs" aria-label="Навигация"><a href="index.html">Главная</a><span>/</span><a href="premium.html">Premium</a><span>/</span><span>Оплата</span></nav>
     <section class="card premium-gate" id="success-pending">
       <div class="gate-lock" aria-hidden="true">⏳</div>
-      <span class="badge gold">Premium Membership</span>
+      <span class="badge gold">Premium Membership · Manual Payment</span>
       <h2>Ожидаем подтверждение оплаты</h2>
-      <p class="soft mt-2">Мы не включаем Premium без подтверждения платёжного сервиса. Статус подписки проверяется через защищённый API Bao Chinese.</p>
-      <p class="small muted mt-2" id="success-detail">Войдите в личный кабинет — если оплата подтверждена, Premium уже активен. Если вы оплатили, но статус не появился, напишите мне в Telegram или WhatsApp.</p>
+      <p class="soft mt-2">Оплата Premium проходит вручную через WhatsApp. Скриншот не активирует Premium автоматически: администратор проверяет поступление денег и включает доступ на 30 дней.</p>
+      <p class="small muted mt-2" id="success-detail">Войдите в личный кабинет — там видно статус MY PREMIUM MEMBERSHIP. Если вы оплатили, но статус ещё не изменился, отправьте подтверждение администратору в WhatsApp.</p>
       <div class="contact-btns mt-3">${contactButtons()}</div>
       <div class="row wrap mt-3">
         <a class="btn btn-primary btn-lg" data-login-link href="${esc(APP_LOGIN_URL)}">Войти в личный кабинет</a>
@@ -572,8 +590,8 @@ const successBody = `    <nav class="crumbs" aria-label="Навигация"><a 
     </section>
     <section class="card premium-gate" id="success-active" hidden>
       <div class="gate-lock success" aria-hidden="true">✓</div>
-      <span class="badge green">Premium активен</span>
-      <h2>Оплата успешна — Premium открыт</h2>
+      <span class="badge green">PREMIUM ACTIVE</span>
+      <h2>Premium активирован администратором</h2>
       <p class="soft mt-2">Вам доступны все ${lessons.length} уроков HSK 1–6, тренажёры, примеры и озвучка в личном кабинете. <span id="success-plan-text"></span></p>
       <div class="row wrap mt-3">
         <a class="btn btn-primary btn-lg" data-login-link href="${esc(APP_LOGIN_URL)}">Открыть уроки в личном кабинете →</a>

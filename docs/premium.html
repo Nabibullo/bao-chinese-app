@@ -20,32 +20,30 @@
   </header>
   <main class="wrap">
     <nav class="crumbs" aria-label="Навигация"><a href="index.html">Главная</a><span>/</span><span>Premium Membership</span></nav>
-    <section class="hero">
-      <div>
+    <section class="premium-membership-card">
+      <div class="premium-membership-copy">
         <div class="eyebrow">Premium Membership</div>
-        <h1>Все 540 уроков HSK 1–6</h1>
-        <p>Один доступ ко всем уровням, тренажёрам, примерам и озвучке. Первые 15 уроков HSK 1 остаются бесплатными для всех.</p>
-        <div class="price-tag"><b>$6.50</b><span>USD</span></div>
-        <div class="hero-cta">
-          <button class="btn btn-primary btn-lg" type="button" data-upgrade>Upgrade to Premium — $6.50 USD</button>
-          <a class="btn btn-ghost btn-lg" href="#compare">Сравнить Free и Premium</a>
+        <h1>BAO CHINESE PREMIUM</h1>
+        <p class="premium-tagline">Unlock Your Full Chinese Learning Journey!</p>
+        <div class="premium-price">$6.50 <span>/ 30 Days</span></div>
+        <ul class="premium-benefits">
+          <li>All 540 Chinese lessons.</li><li>Complete HSK 1–HSK 6.</li><li>Vocabulary learning.</li><li>Chinese pronunciation.</li><li>Listening exercises.</li><li>Interactive quizzes.</li><li>Learning progress tracking.</li><li>Full access to Premium materials.</li>
+        </ul>
+        <div class="row wrap mt-3">
+          <a class="btn btn-primary btn-lg" data-wa-premium href="https://wa.me/992908802800?text=Hello!%20I%20want%20to%20purchase%20Bao%20Chinese%20Premium%20for%20%246.50%20(30%20days).%20My%20registered%20email%20is%3A%20%5BEMAIL%5D." target="_blank" rel="noopener">GET PREMIUM ACCESS</a>
+          <a class="btn btn-ghost btn-lg" href="#compare">Free и Premium</a>
         </div>
-        <p class="tiny muted mt-2">Вход, восстановление пароля и проверка подписки работают через защищённый API Bao Chinese. Premium открывается только после подтверждения оплаты.</p>
-        <div class="notice hidden" id="payment-notice" role="status">
-          <b>Онлайн-оплата ещё не подключена.</b>
-          <p class="small mt-1">Напишите мне в Telegram или WhatsApp — помогу оформить Premium и сообщу, когда оплата откроется на сайте.</p>
-          <div class="contact-btns mt-2"><a class="contact-btn tg" href="https://t.me/nabibullo_china" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M9.417 15.181l-.397 5.584c.568 0 .814-.244 1.109-.537l2.663-2.545 5.518 4.041c1.012.564 1.725.267 1.998-.931L23.93 3.821c.321-1.496-.541-2.081-1.527-1.714L1.11 10.474c-1.462.564-1.441 1.377-.249 1.746l5.421 1.696 12.57-7.926c.593-.4 1.138-.177.69.226L9.417 15.181z"/></svg><span><b>Telegram</b><small>@nabibullo_china</small></span></a></div>
-        </div>
+        <p class="tiny muted mt-2">Ручная оплата через WhatsApp. Платёжные шлюзы не подключены. Premium открывает только главный администратор после проверки оплаты.</p>
       </div>
-      <div class="hero-mascot"><img src="assets/mascot/bao-celebrate.webp" alt="BAO — талисман BAO CHINESE" width="220" height="220"></div>
+      <div class="premium-membership-mascot"><img src="assets/mascot/bao-celebrate.webp" alt="BAO — талисман BAO CHINESE" width="220" height="220"></div>
     </section>
     <section class="card status-card" id="status" aria-label="Статус подписки">
       <div class="row between wrap">
         <div class="grow">
-          <div class="eyebrow">Статус подписки</div>
-          <h2 id="status-title">Ваш план: Free</h2>
-          <p class="soft small mt-1" id="status-text">Открыты HSK 1, уроки 1–15. Premium открывает все 540 уроков.</p>
-          <p class="tiny muted mt-1" id="status-expiry">Срок действия подписки: настраивается (без ограничения срока до настройки).</p>
+          <div class="eyebrow">MY PREMIUM MEMBERSHIP</div>
+          <h2 id="status-title">Subscription Status: FREE</h2>
+          <p class="soft small mt-1" id="status-text">Открыты HSK 1, уроки 1–15. Premium открывает все 540 уроков на 30 дней.</p>
+          <p class="tiny muted mt-1" id="status-expiry">Войдите в аккаунт, чтобы увидеть дату активации, окончания и остаток дней.</p>
         </div>
         <span class="badge" id="status-badge">FREE</span>
       </div>
@@ -55,9 +53,12 @@
         <a class="btn btn-ghost" href="lessons/hsk1-01.html">Учить бесплатные уроки</a>
         <a class="btn btn-ghost" href="premium-success.html">Проверить оплату</a>
       </div>
+      <div class="row wrap mt-3">
+        <a class="btn btn-gold" data-wa-premium href="https://wa.me/992908802800?text=Hello!%20I%20want%20to%20purchase%20Bao%20Chinese%20Premium%20for%20%246.50%20(30%20days).%20My%20registered%20email%20is%3A%20%5BEMAIL%5D." target="_blank" rel="noopener">RENEW PREMIUM — $6.50</a>
+      </div>
     </section>
     <section id="compare">
-      <div class="section-title"><h2>Free и Premium</h2><span class="badge gold">$6.50 USD</span></div>
+      <div class="section-title"><h2>Free и Premium</h2><span class="badge gold">$6.50 / 30 Days</span></div>
       <div class="plan-grid">
         <article class="plan-card">
           <header><span class="badge green">Free</span><h3>Бесплатный доступ</h3><div class="plan-price">$0</div></header>
@@ -73,29 +74,26 @@
           <a class="btn btn-ghost btn-lg" href="lessons/hsk1-01.html">Начать бесплатно</a>
         </article>
         <article class="plan-card premium">
-          <header><span class="badge gold">🔒 Premium</span><h3>Premium Membership</h3><div class="plan-price">$6.50 <small>USD</small></div></header>
+          <header><span class="badge gold">🔒 Premium</span><h3>BAO CHINESE PREMIUM</h3><div class="plan-price">$6.50 <small>/ 30 Days</small></div></header>
           <ul class="plan-list">
-            <li class="yes">Все 540 уроков HSK 1–6</li>
-            <li class="yes">Все тренажёры и упражнения</li>
-            <li class="yes">Аудиопроизношение слов</li>
-            <li class="yes">Примеры, переводы RU/TG и пиньинь</li>
-            <li class="yes">Полный доступ к учебным материалам</li>
-            <li class="yes">Прогресс в вашем браузере</li>
-            <li class="yes">Срок действия подписки — настраиваемый</li>
+            <li class="yes">All 540 Chinese lessons.</li>
+            <li class="yes">Complete HSK 1–HSK 6.</li>
+            <li class="yes">Vocabulary learning.</li>
+            <li class="yes">Chinese pronunciation.</li>
+            <li class="yes">Listening exercises.</li>
+            <li class="yes">Interactive quizzes.</li>
+            <li class="yes">Learning progress tracking.</li>
+            <li class="yes">Full access to Premium materials.</li>
           </ul>
-          <button class="btn btn-primary btn-lg" type="button" data-upgrade>Upgrade to Premium — $6.50 USD</button>
+          <a class="btn btn-primary btn-lg" data-wa-premium href="https://wa.me/992908802800?text=Hello!%20I%20want%20to%20purchase%20Bao%20Chinese%20Premium%20for%20%246.50%20(30%20days).%20My%20registered%20email%20is%3A%20%5BEMAIL%5D." target="_blank" rel="noopener">GET PREMIUM ACCESS</a>
         </article>
       </div>
     </section>
     <section class="card" id="payment-info">
-      <h2>Как оформить Premium</h2>
-      <ol class="steps mt-2">
-        <li>Нажмите <b>Upgrade to Premium</b>.</li>
-        <li>Оплатите $6.50 USD на защищённой странице платёжного сервиса.</li>
-        <li>После подтверждения оплаты подписка проверяется через защищённый API и Premium открывается в вашем личном кабинете на сервере.</li>
-      </ol>
-      <p class="small soft mt-3">Оплата ещё не подключена? Напишите мне в Telegram или WhatsApp — помогу оформить Premium и сообщу, когда оплата откроется.</p>
-      <div class="contact-btns mt-3"><a class="contact-btn tg" href="https://t.me/nabibullo_china" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M9.417 15.181l-.397 5.584c.568 0 .814-.244 1.109-.537l2.663-2.545 5.518 4.041c1.012.564 1.725.267 1.998-.931L23.93 3.821c.321-1.496-.541-2.081-1.527-1.714L1.11 10.474c-1.462.564-1.441 1.377-.249 1.746l5.421 1.696 12.57-7.926c.593-.4 1.138-.177.69.226L9.417 15.181z"/></svg><span><b>Telegram</b><small>@nabibullo_china</small></span></a></div>
+      <h2>How to buy Premium</h2>
+      <ol class="steps mt-2"><li>Откройте страницу Premium и проверьте цену $6.50 / 30 Days.</li><li>Нажмите GET PREMIUM ACCESS — откроется WhatsApp администратора.</li><li>Отправьте сообщение о покупке Premium (ваш email уже подставлен).</li><li>Администратор сообщит способы оплаты.</li><li>Переведите $6.50 (30 дней).</li><li>Отправьте подтверждение оплаты (скриншот или чек) в WhatsApp.</li><li>При желании загрузите скриншот в личном кабинете — заявка получит статус Pending.</li><li>Администратор самостоятельно проверит поступление денег.</li><li>После проверки администратор нажмёт Grant Premium или Renew Premium в разделе MANUAL PAYMENTS.</li><li>Premium активируется на 30 дней; при продлении следующий период начнётся после текущей даты окончания.</li></ol>
+      <p class="small soft mt-3">Скриншот клиента не активирует Premium автоматически. Только главный администратор проверяет поступление денег и выдаёт доступ на 30 дней. При повторной оплате нажмите Renew Premium — новый срок начнётся после текущей даты окончания.</p>
+      <div class="contact-btns mt-3"><a class="contact-btn tg" href="https://t.me/nabibullo_china" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M9.417 15.181l-.397 5.584c.568 0 .814-.244 1.109-.537l2.663-2.545 5.518 4.041c1.012.564 1.725.267 1.998-.931L23.93 3.821c.321-1.496-.541-2.081-1.527-1.714L1.11 10.474c-1.462.564-1.441 1.377-.249 1.746l5.421 1.696 12.57-7.926c.593-.4 1.138-.177.69.226L9.417 15.181z"/></svg><span><b>Telegram</b><small>@nabibullo_china</small></span></a><a class="contact-btn wa" href="https://wa.me/992908802800?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%9F%D0%B8%D1%88%D1%83%20%D1%81%20%D1%81%D0%B0%D0%B9%D1%82%D0%B0%20BAO%20CHINESE." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg><span><b>WhatsApp</b><small>Написать сообщение</small></span></a></div>
     </section>
     <section class="follow-card" id="community" aria-label="Follow NABIBULLO">
       <div class="follow-head">
@@ -125,7 +123,7 @@
         </div>
         <div class="foot-col">
           <b>Связь со мной</b>
-          <div class="contact-btns"><a class="contact-btn tg" href="https://t.me/nabibullo_china" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M9.417 15.181l-.397 5.584c.568 0 .814-.244 1.109-.537l2.663-2.545 5.518 4.041c1.012.564 1.725.267 1.998-.931L23.93 3.821c.321-1.496-.541-2.081-1.527-1.714L1.11 10.474c-1.462.564-1.441 1.377-.249 1.746l5.421 1.696 12.57-7.926c.593-.4 1.138-.177.69.226L9.417 15.181z"/></svg><span><b>Telegram</b><small>@nabibullo_china</small></span></a></div>
+          <div class="contact-btns"><a class="contact-btn tg" href="https://t.me/nabibullo_china" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M9.417 15.181l-.397 5.584c.568 0 .814-.244 1.109-.537l2.663-2.545 5.518 4.041c1.012.564 1.725.267 1.998-.931L23.93 3.821c.321-1.496-.541-2.081-1.527-1.714L1.11 10.474c-1.462.564-1.441 1.377-.249 1.746l5.421 1.696 12.57-7.926c.593-.4 1.138-.177.69.226L9.417 15.181z"/></svg><span><b>Telegram</b><small>@nabibullo_china</small></span></a><a class="contact-btn wa" href="https://wa.me/992908802800?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%9F%D0%B8%D1%88%D1%83%20%D1%81%20%D1%81%D0%B0%D0%B9%D1%82%D0%B0%20BAO%20CHINESE." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg><span><b>WhatsApp</b><small>Написать сообщение</small></span></a></div>
           <p class="tiny muted">Отвечу на вопросы по урокам и Premium.</p>
         </div>
         <div class="foot-col">

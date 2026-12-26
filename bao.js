@@ -553,7 +553,7 @@ async function screenHome() {
     ? `<div class="notice green"><span>✦</span><div><b>${L('Дастрасии Premium фаъол аст.', 'Доступ Premium активен.')}</b> ${L('Ҳама 6 зина, 540 дарс ва 5 400 калима кушодаанд.', 'Все 6 уровней, 540 уроков и 5 400 слов открыты.')}</div></div>`
     : `<div class="card" style="margin-top:18px;background:linear-gradient(135deg,#fffaf1,#fdf2df);border-color:#ecd9b6">
         <div class="row between wrap">
-          <div class="row top" style="gap:13px"><div class="avatar" style="background:#fff0d2;color:#7a5312">✦</div><div><h3 style="font-family:var(--display);font-size:17px">BAO CHINESE PREMIUM — $6.50 / ${L('моҳ', 'мес.')}</h3><p class="soft small" style="margin-top:4px">${L('HSK 2–6, ҳамаи 540 дарс, 5 400 калима ва мисолҳо. Таҷдиди худкор, бекор кардан ҳар вақт.', 'HSK 2–6, все 540 уроков, 5 400 слов и примеры. Автопродление, отмена в любой момент.')}</p></div></div>
+          <div class="row top" style="gap:13px"><div class="avatar" style="background:#fff0d2;color:#7a5312">✦</div><div><h3 style="font-family:var(--display);font-size:17px">BAO CHINESE PREMIUM — $6.50 / 30 Days</h3><p class="soft small" style="margin-top:4px">${L('HSK 2–6, ҳамаи 540 дарс, 5 400 калима ва мисолҳо. Пардохти дастӣ тавассути WhatsApp; дастрасӣ 30 рӯз.', 'HSK 2–6, все 540 уроков, 5 400 слов и примеры. Ручная оплата через WhatsApp; доступ на 30 дней.')}</p></div></div>
           <a class="btn btn-primary" href="#/premium">${L('Кушодани Premium', 'Открыть Premium')} →</a>
         </div>
       </div>`;
@@ -607,7 +607,7 @@ async function screenLearn(arg) {
       <div><a class="btn btn-ghost btn-sm mb-2" href="#/home">← ${L('Барнома', 'Программа')}</a><div class="eyebrow">HSK ${lv.level} · HSK 3.0</div><h1>${L('Зинаи', 'Уровень')} HSK ${lv.level}</h1><p>${lv.wordCount} ${L('калима', 'слов')} · ${lv.lessonCount} ${L('дарс', 'уроков')} · ${done} ${L('анҷомшуда', 'пройдено')}</p></div>
       <div class="row"><div class="head-mascot">${mascotImg('reading')}</div>${lv.locked ? `<span class="badge gold">🔒 ${L('Дарсҳои Premium', 'Уроки Premium')}</span>` : `<span class="badge green">${L('Кушода', 'Доступно')}</span>`}</div>
     </div>
-    ${lv.locked && !cur.premium ? `<div class="notice gold mb-3"><span>✦</span><div><b>${L('Кушодани зинаи пурра', 'Открыть уровень полностью')}.</b> ${L('Дарсҳои иловагӣ бо обунаи BAO CHINESE PREMIUM — $6.50 / моҳ кушода мешаванд.', 'Остальные уроки открываются с подпиской BAO CHINESE PREMIUM — $6.50 / мес.')} <a href="#/premium" style="text-decoration:underline;font-weight:800">${L('Ба Premium', 'К Premium')} →</a></div></div>` : ''}
+    ${lv.locked && !cur.premium ? `<div class="notice gold mb-3"><span>✦</span><div><b>${L('Кушодани зинаи пурра', 'Открыть уровень полностью')}.</b> ${L('Дарсҳои иловагӣ бо BAO CHINESE PREMIUM — $6.50 / 30 рӯз кушода мешаванд.', 'Остальные уроки открываются с BAO CHINESE PREMIUM — $6.50 / 30 дней.')} <a href="#/premium" style="text-decoration:underline;font-weight:800">${L('Ба Premium', 'К Premium')} →</a></div></div>` : ''}
     ${lessons.length ? `<div class="lessons-grid">${cards}</div>` : `<div class="card"><div class="empty"><b>${L('Дарсҳо ҳоло нестанд', 'Уроков пока нет')}</b>${L('Администратор бояд калимаҳои ин зинаро ворид кунад.', 'Администратор должен импортировать слова этого уровня.')}</div></div>`}`;
 }
 
@@ -619,8 +619,8 @@ function lockedLessonHTML(lesson, id) {
     <div class="card"><div class="premium-gate">
       <div class="gate-icon">🔒</div>
       <h2>${L('Ин дарс барои аъзои Premium аст', 'Этот урок доступен в Premium')}</h2>
-      <p>${L('Бо обунаи BAO CHINESE PREMIUM шумо ҳамаи дарсҳои HSK 1–6, 5 400 калима ва машқҳоро мекушоед. Нарх — $6.50 дар як моҳ, бекор кардан ҳар вақт мумкин.', 'С подпиской BAO CHINESE PREMIUM открываются все уроки HSK 1–6, 5 400 слов и упражнения. Цена — $6.50 в месяц, отмена в любой момент.')}</p>
-      <a class="btn btn-primary btn-lg" href="#/premium">${L('Кушодани Premium — $6.50 / моҳ', 'Открыть Premium — $6.50 / мес.')} →</a>
+      <p>${L('Бо BAO CHINESE PREMIUM шумо ҳамаи дарсҳои HSK 1–6, 5 400 калима ва машқҳоро мекушоед. Нарх — $6.50 барои 30 рӯз; пардохт дастӣ тавассути WhatsApp.', 'С BAO CHINESE PREMIUM открываются все уроки HSK 1–6, 5 400 слов и упражнения. Цена — $6.50 за 30 дней; оплата вручную через WhatsApp.')}</p>
+      <a class="btn btn-primary btn-lg" href="#/premium">${L('Кушодани Premium — $6.50 / 30 рӯз', 'Открыть Premium — $6.50 / 30 дней')} →</a>
     </div></div>`;
 }
 async function screenLesson(arg) {
@@ -756,8 +756,8 @@ function vocabLockedHTML() {
   return `${vocabHeaderHTML()}<div class="card">${vocabFiltersHTML()}<div class="premium-gate">
     <div class="gate-icon">🔒</div>
     <h2>HSK ${esc(lv || '2–6')} — ${L('танҳо барои Premium', 'только для Premium')}</h2>
-    <p>${L('Калимаҳои HSK 2–6 бо обунаи BAO CHINESE PREMIUM кушода мешаванд. Ҳама 5 400 калима, мисолҳо ва тарҷумаҳо.', 'Слова HSK 2–6 открываются с подпиской BAO CHINESE PREMIUM. Все 5 400 слов, примеры и переводы.')}</p>
-    <a class="btn btn-primary btn-lg" href="#/premium">${L('Кушодани Premium — $6.50 / моҳ', 'Открыть Premium — $6.50 / мес.')} →</a>
+    <p>${L('Калимаҳои HSK 2–6 бо BAO CHINESE PREMIUM кушода мешаванд. Ҳама 5 400 калима, мисолҳо ва тарҷумаҳо.', 'Слова HSK 2–6 открываются с BAO CHINESE PREMIUM. Все 5 400 слов, примеры и переводы.')}</p>
+    <a class="btn btn-primary btn-lg" href="#/premium">${L('Кушодани Premium — $6.50 / 30 рӯз', 'Открыть Premium — $6.50 / 30 дней')} →</a>
     ${state.vocab.search ? `<div class="tiny muted mt-2">${L('Ҷустуҷӯ дар ҳисоби ройгон танҳо HSK 1-ро дар бар мегирад.', 'Поиск в бесплатном аккаунте охватывает только HSK 1.')}</div>` : ''}
   </div></div>`;
 }
@@ -796,7 +796,7 @@ function paymentMethodLabel(sub) {
 }
 function subscriptionRowsHTML(sub) {
   const rows = [
-    [L('Нақша', 'Тариф'), 'BAO CHINESE PREMIUM · $6.50 / ' + L('моҳ', 'мес.')],
+    [L('Нақша', 'Тариф'), 'BAO CHINESE PREMIUM · $6.50 / 30 ' + L('рӯз', 'дней')],
     [L('Провайдер', 'Провайдер'), sub.provider === 'paddle' ? 'Paddle Billing' : sub.provider === 'alif' ? 'Alif Acquiring' : (sub.provider || '—')],
     [L('Пардохти оянда', 'Следующее списание'), sub.cancelAtPeriodEnd ? L('Не — обуна бекор шудааст', 'Нет — подписка отменена') : (sub.nextBillingAt ? fmtDate(sub.nextBillingAt) : '—')],
     [L('Дастрасии Premium то', 'Доступ Premium до'), sub.currentPeriodEnd ? fmtDate(sub.currentPeriodEnd) : '—'],
@@ -890,22 +890,39 @@ function updateCheckoutButton() {
   btn.textContent = state.checkoutBusy ? L('Гузариш ба саҳифаи пардохт…', 'Переход к оплате…') : `${L('Идома ба пардохти бехатар', 'Перейти к безопасной оплате')} · $6.50`;
 }
 
-function proofStatusLabel(s) { return { pending: L('Дар интизорӣ', 'На проверке'), approved: L('Тасдиқшуда', 'Подтверждён'), rejected: L('Радшуда', 'Отклонён') }[s] || s; }
+function proofStatusLabel(s) {
+  return { pending: 'Pending', payment_received: 'Payment Received', verified: 'Verified', rejected: 'Rejected', premium_activated: 'Premium Activated', approved: 'Premium Activated' }[s] || s;
+}
+function proofStatusClass(s) {
+  return { pending: 'amber', payment_received: 'blue', verified: 'gold', rejected: 'red', premium_activated: 'green', approved: 'green' }[s] || '';
+}
+function whatsappPremiumLink(manual, email) {
+  const digits = String(manual?.whatsappNumber || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const price = manual?.priceLabel || '$6.50';
+  const days = manual?.durationDays || 30;
+  const message = `Hello! I want to purchase Bao Chinese Premium for ${price} (${days} days). My registered email is: ${email || '[EMAIL]'}.`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+const PREMIUM_BENEFITS = [
+  'All 540 Chinese lessons.', 'Complete HSK 1–HSK 6.', 'Vocabulary learning.', 'Chinese pronunciation.',
+  'Listening exercises.', 'Interactive quizzes.', 'Learning progress tracking.', 'Full access to Premium materials.',
+];
 function paymentProofCardHTML(requests = []) {
   const today = new Date().toISOString().slice(0, 10);
-  const list = requests.length ? `<div class="proof-list mt-2">${requests.map((r) => `<div class="proof-item"><div class="row between"><b>${money(r.amountCents, r.currency)}</b><span class="badge ${r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'red' : 'amber'}">${esc(proofStatusLabel(r.status))}</span></div><span class="sub">${fmtDate(r.createdAt, true)} · ${esc(r.method || '—')}${r.paidAt ? ' · ' + L('санаи пардохт', 'дата оплаты') + ': ' + fmtDate(r.paidAt) : ''}</span>${r.reviewNote ? `<div class="tiny muted">${L('Шарҳ', 'Комментарий')}: ${esc(r.reviewNote)}</div>` : ''}</div>`).join('')}</div>` : '';
+  const list = requests.length ? `<div class="proof-list mt-2">${requests.map((r) => `<div class="proof-item"><div class="row between"><b>${money(r.amountCents, r.currency)}</b><span class="badge ${proofStatusClass(r.status)}">${esc(proofStatusLabel(r.status))}</span></div><span class="sub">${fmtDate(r.createdAt, true)} · ${esc(r.method || '—')}${r.paidAt ? ' · ' + L('санаи пардохт', 'дата оплаты') + ': ' + fmtDate(r.paidAt) : ''}</span>${r.reviewNote ? `<div class="tiny muted">${L('Примечание', 'Примечание')}: ${esc(r.reviewNote)}</div>` : ''}</div>`).join('')}</div>` : '';
   return `<div class="card" id="payment-proof">
-    <div class="card-title"><h3>${L('Исботи пардохт', 'Подтверждение оплаты')}</h3><span class="badge">${L('Скриншот', 'Скриншот')}</span></div>
-    <p class="small soft mb-2">${L('Агар шумо пардохтро бо корти бонкӣ ё усули маҳаллӣ анҷом дода бошед, скриншоти пардохтро фиристед. Соҳиби платформа онро мебинад ва пас аз тасдиқ Premium-ро барои 30 рӯз фаъол мекунад.', 'Если вы оплатили банковской картой или локальным способом, отправьте скриншот платежа. Владелец платформы увидит его и после проверки активирует Premium на 30 дней.')}</p>
+    <div class="card-title"><h3>${L('Подтверждение оплаты', 'Подтверждение оплаты')}</h3><span class="badge">$6.50 · 30 Days</span></div>
+    <p class="small soft mb-2">${L('Оплатите $6.50 через WhatsApp и отправьте скриншот администратору. Можно также загрузить скриншот здесь: заявка получит статус Pending. Скриншот не активирует Premium автоматически — только главный администратор проверяет оплату и выдаёт доступ.', 'Оплатите $6.50 через WhatsApp и отправьте скриншот администратору. Можно также загрузить скриншот здесь: заявка получит статус Pending. Скриншот не активирует Premium автоматически — только главный администратор проверяет оплату и выдаёт доступ.')}</p>
     <form id="payment-proof-form" class="stack">
       <div class="form-grid">
-        <div class="field"><label for="proof-amount">${L('Маблағ (USD)', 'Сумма (USD)')}</label><input class="input" id="proof-amount" name="amount" type="number" step="0.01" min="0.01" value="6.50" required></div>
-        <div class="field"><label for="proof-paid-at">${L('Санаи пардохт', 'Дата платежа')}</label><input class="input" id="proof-paid-at" name="paidAt" type="date" value="${today}" max="${today}" required></div>
-        <div class="field"><label for="proof-method">${L('Тарзи пардохт', 'Способ оплаты')}</label><select class="input" id="proof-method" name="method">${['Visa', 'Mastercard', 'Korti Milli', 'Alipay', 'WeChat Pay', 'Bank transfer', 'Other'].map((m) => `<option value="${m}">${m}</option>`).join('')}</select></div>
-        <div class="field"><label for="proof-note">${L('Шарҳ (ихтиёрӣ)', 'Комментарий (необязательно)')}</label><input class="input" id="proof-note" name="note" maxlength="300" placeholder="${L('Рақами амалиёт ё ном', 'Номер операции или имя')}"></div>
+        <div class="field"><label for="proof-amount">${L('Сумма (USD)', 'Сумма (USD)')}</label><input class="input" id="proof-amount" name="amount" type="text" value="6.50" readonly></div>
+        <div class="field"><label for="proof-paid-at">${L('Дата платежа', 'Дата платежа')}</label><input class="input" id="proof-paid-at" name="paidAt" type="date" value="${today}" max="${today}" required></div>
+        <div class="field"><label for="proof-method">${L('Способ оплаты', 'Способ оплаты')}</label><select class="input" id="proof-method" name="method">${['WhatsApp / банковский перевод', 'Korti Milli', 'Alif', 'Visa', 'Mastercard', 'Bank transfer', 'Cash', 'Other'].map((m) => `<option value="${m}">${m}</option>`).join('')}</select></div>
+        <div class="field"><label for="proof-note">${L('Комментарий (необязательно)', 'Комментарий (необязательно)')}</label><input class="input" id="proof-note" name="note" maxlength="300" placeholder="${L('Номер операции или имя отправителя', 'Номер операции или имя отправителя')}"></div>
       </div>
-      <div class="upload-box"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="proof-file" data-file="proof"><span class="small muted" id="proof-file-name">${state.proofFile ? esc(state.proofFile.name) : L('Скриншот интихоб нашудааст (JPG, PNG, WEBP, GIF)', 'Скриншот не выбран (JPG, PNG, WEBP, GIF)')}</span></div>
-      <div><button class="btn btn-dark" type="submit">${L('Фиристодани исботи пардохт', 'Отправить подтверждение')} →</button></div>
+      <div class="upload-box"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="proof-file" data-file="proof"><span class="small muted" id="proof-file-name">${state.proofFile ? esc(state.proofFile.name) : L('Скриншот не выбран (JPG, PNG, WEBP, GIF)', 'Скриншот не выбран (JPG, PNG, WEBP, GIF)')}</span></div>
+      <div><button class="btn btn-dark" type="submit">${L('Отправить подтверждение', 'Отправить подтверждение')} →</button></div>
     </form>
     ${list}
   </div>`;
@@ -919,40 +936,69 @@ async function screenPremium() {
   else if (!opts.methods.some((m) => m.id === state.checkoutMethod && m.availableProviders.length > 0)) { const first = opts.methods.find((m) => m.availableProviders.length > 0); state.checkoutMethod = first ? first.id : null; }
   return premiumHTML(opts, me, state.proofRequests);
 }
-function premiumHTML(opts, me, requests = []) {
-  const sub = me.subscription; const active = ['active', 'trialing', 'past_due'].includes(sub.status);
-  const free = Boolean(opts.freeMode);
-  const showCheckout = !free && !me.isAdmin && ['free', 'expired', 'canceled', 'refunded', 'pending'].includes(sub.status);
-  const freeNotice = free ? `<div class="notice green mb-3"><span>🎁</span><div><b>${L('Давраи ройгон фаъол аст — ҳамаи зинаҳои HSK 1–6 кушодаанд.', 'Свободный период активен — все уровни HSK 1–6 открыты.')}</b> ${L('Пардохтҳо муваққатан хомӯшанд. Обунаи Premium ва пардохтҳо барои оянда нигоҳ дошта шудаанд.', 'Платежи временно отключены. Подписка Premium и платежи сохранены для будущего.')}</div></div>` : '';
-  const features = [
-    L('Ҳама 6 зинаи HSK 1–6', 'Все 6 уровней HSK 1–6'), L('540 дарси интерактивӣ', '540 интерактивных уроков'),
-    L('5 400 калима бо тарҷума ба TG/RU/EN', '5 400 слов с переводом TG/RU/EN'), L('Ҳама машқҳо ва мисолҳо', 'Все упражнения и примеры'),
-    L('Таҷдиди худкор ва бекор кардан ҳар вақт', 'Автопродление и отмена в любой момент'), L('Дастрасӣ то охири давраи пардохтшуда', 'Доступ до конца оплаченного периода'),
+function membershipCardHTML(me) {
+  const m = me.membership || { status: 'FREE', code: 'free' };
+  const badge = m.code === 'premium_active' ? 'green' : m.code === 'premium_expired' ? 'amber' : '';
+  const manual = me.manualPayment || {};
+  const wa = whatsappPremiumLink(manual, me.user?.email);
+  const sub = me.subscription || {};
+  const rows = [
+    ['Subscription Status', m.status || 'FREE'],
+    ['Registered Email', me.user?.email || '—'],
+    ['Activation Date', m.activationDate ? fmtDate(m.activationDate) : '—'],
+    ['Expiration Date', m.expirationDate ? fmtDate(m.expirationDate) : '—'],
+    ['Days Remaining', m.daysRemaining == null ? '—' : String(m.daysRemaining)],
   ];
-  return `${freeNotice}<div class="page-head"><div><div class="eyebrow">BAO CHINESE · ${L('Обуна', 'Подписка')}</div><h1>Premium</h1><p>${L('Як нақша — ҳама имкониятҳо. Нархи шаффоф, бе маблағҳои пинҳонӣ.', 'Один тариф — все возможности. Прозрачная цена, без скрытых списаний.')}</p></div></div>
-    <section class="plan-hero"><div class="plan-grid">
-      <div><div class="plan-kicker">${L('Нақшаи ягона', 'Единый тариф')}</div><h1>BAO CHINESE PREMIUM<small>宝 · HSK 1–6 · ${L('Ҳама дарсҳо кушодаанд', 'Все уроки открыты')}</small></h1><p>${L('Обунаи моҳона бо таҷдиди худкор. Ҳама зинаҳо, калимаҳо, машқҳо ва мисолҳо — бе маҳдудият.', 'Ежемесячная подписка с автопродлением. Все уровни, слова, упражнения и примеры — без ограничений.')}</p>
-        <ul class="plan-feats">${features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>
-      <div class="price-box"><div class="badge gold">${free ? L('Нархи оянда', 'Цена на будущее') : L('Ҳар моҳ', 'Ежемесячно')}</div><div class="price-main"><sup>$</sup>6.50<small>/ ${L('моҳ', 'мес.')}</small></div><div class="price-note">${free ? L('Ҳоло ройгон · Пардохтҳо муваққатан хомӯшанд', 'Сейчас бесплатно · Платежи временно отключены') : L('Таҷдиди худкор · Бекор кардан ҳар вақт', 'Автопродление · Отмена в любой момент')}</div></div>
-    </div></section>
+  const active = m.code === 'premium_active';
+  return `<div class="card membership-card" id="my-premium-membership">
+    <div class="status-head"><h3 style="font-family:var(--display);font-size:16px">MY PREMIUM MEMBERSHIP</h3><span class="badge ${badge}">${esc(m.status || 'FREE')}</span></div>
+    <div class="status-list mt-2">${rows.map(([k, v]) => `<div class="status-row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
+    <div class="mt-2"><b class="small">Premium Benefits</b><ul class="premium-benefits small">${PREMIUM_BENEFITS.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>
+    ${me.isAdmin ? `<div class="notice blue mt-2"><span>🛡</span><div>${L('Доступ администратора: все уроки открыты без подписки.', 'Доступ администратора: все уроки открыты без подписки.')}</div></div>` : `<div class="row wrap mt-3"><a class="btn btn-primary" href="${esc(wa)}" target="_blank" rel="noopener">RENEW PREMIUM — $6.50</a><a class="btn btn-ghost" href="#/premium">Premium</a></div>`}
+    ${sub.id && active ? subscriptionActionsHTML(sub) : ''}
+    ${m.code === 'premium_expired' ? `<div class="notice gold mt-2"><span>⌛</span><div>${L('Premium истёк. Бесплатные уроки HSK 1 №1–15 остаются доступны. Продлите Premium, чтобы снова открыть все 540 уроков.', 'Premium истёк. Бесплатные уроки HSK 1 №1–15 остаются доступны. Продлите Premium, чтобы снова открыть все 540 уроков.')}</div></div>` : ''}
+  </div>`;
+}
+function premiumHTML(opts, me, requests = []) {
+  const manual = opts.manualPayment || me.manualPayment || {};
+  const email = me.user?.email || '';
+  const wa = whatsappPremiumLink(manual, email);
+  const steps = [
+    'Откройте страницу Premium и проверьте цену $6.50 / 30 Days.',
+    'Нажмите GET PREMIUM ACCESS — откроется WhatsApp администратора.',
+    'Отправьте сообщение о покупке Premium (ваш email уже подставлен).',
+    'Администратор сообщит способы оплаты.',
+    'Переведите $6.50 (30 дней).',
+    'Отправьте подтверждение оплаты (скриншот или чек) в WhatsApp.',
+    'Можете также загрузить скриншот в форме ниже — статус будет Pending.',
+    'Администратор самостоятельно проверит поступление денег.',
+    'После проверки он нажмёт Grant Premium или Renew Premium в разделе MANUAL PAYMENTS.',
+    'Premium активируется ровно на 30 дней; при продлении новый срок начнётся после текущей даты окончания.',
+  ];
+  return `<div class="page-head"><div><div class="eyebrow">Premium Membership</div><h1>BAO CHINESE PREMIUM</h1><p>Unlock Your Full Chinese Learning Journey!</p></div></div>
+    <section class="premium-membership-card">
+      <div class="premium-membership-copy">
+        <div class="eyebrow">Bao Chinese Premium</div>
+        <h1>BAO CHINESE PREMIUM</h1>
+        <p class="premium-tagline">Unlock Your Full Chinese Learning Journey!</p>
+        <div class="premium-price">$6.50 <span>/ 30 Days</span></div>
+        <ul class="premium-benefits">${PREMIUM_BENEFITS.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
+        <div class="row wrap mt-3">
+          <a class="btn btn-primary btn-lg" data-wa-premium href="${esc(wa)}" target="_blank" rel="noopener">GET PREMIUM ACCESS</a>
+        </div>
+        <p class="tiny muted mt-2">Ручная оплата через WhatsApp. Платёжные шлюзы не подключены. Premium открывает только главный администратор после проверки оплаты.</p>
+      </div>
+      <div class="premium-membership-mascot">${mascotImg('celebrate')}</div>
+    </section>
     <div class="split mt-3">
       <div class="stack gap-lg">
-        ${me.isAdmin ? `<div class="notice blue"><span>🛡</span><div><b>${L('Дастрасии администратор.', 'Доступ администратора.')}</b> ${L('Шумо ҳамчун администратор ҳамаи дарсҳоро бе обуна мебинед.', 'Как администратор вы видите все уроки без подписки.')}</div></div>` : ''}
-        ${showCheckout ? checkoutCardHTML(opts) : ''}
-        ${me.isAdmin || free ? '' : paymentProofCardHTML(requests)}
-        <div class="notice"><span>🔒</span><div><b>${L('Пардохти бехатар ва шаффоф.', 'Безопасная и прозрачная оплата.')}</b><br>${L('Провайдер пардохтро коркард мекунад ва ба ҳисоби бонкии ба қайд гирифташудаи тиҷоратӣ мефиристад. Маблағ ба корт фавран гузаронида намешавад: ҳолати воқеии пардохт ва санаи ҳисоббаробаркунӣ дар панели администратор нишон дода мешавад.', 'Провайдер обрабатывает платёж и перечисляет средства на зарегистрированный банковский счёт бизнеса. Средства не поступают на карту мгновенно: фактический статус выплаты и дата расчёта отображаются в панели администратора.')}</div></div>
+        ${me.isAdmin ? `<div class="notice blue"><span>🛡</span><div><b>Доступ администратора.</b> Все уроки HSK 1–6 уже открыты без подписки.</div></div>` : ''}
+        ${me.isAdmin ? '' : paymentProofCardHTML(requests)}
+        <div class="card"><div class="card-title"><h3>How to buy Premium</h3><span class="pill">WhatsApp</span></div><ol class="small-list manual-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>
       </div>
       <div class="stack gap-lg">
-        ${me.isAdmin ? statusCardHTML(sub) : active ? statusCardHTML(sub) : statusCardHTML(sub)}
-        <div class="card flat"><div class="card-title"><h3>${L('Чӣ тавр кор мекунад', 'Как это работает')}</h3></div><ol class="small-list">
-          <li>${L('Шумо Premium-ро интихоб мекунед ва тарзи пардохтро мегиред.', 'Вы выбираете Premium и способ оплаты.')}</li>
-          <li>${L('Пардохт дар саҳифаи бехатари провайдер анҷом мешавад.', 'Оплата проходит на защищённой странице провайдера.')}</li>
-          <li>${L('Сервер webhook-и имзошударо месанҷад ва обунаро дар база фаъол мекунад.', 'Сервер проверяет подписанный webhook и активирует подписку в базе.')}</li>
-          <li>${L('Санаи пардохти оянда нигоҳ дошта мешавад; дар вақти лозимӣ пардохти такрорӣ кӯшиш карда мешавад.', 'Сохраняется дата следующего списания; в срок выполняется попытка продления.')}</li>
-          <li>${L('Агар пардохт ноком шавад, шумо огоҳ мешавед ва метавонед тарзи пардохтро бехатар навсозӣ кунед.', 'Если платёж не проходит, вы получаете уведомление и можете безопасно обновить способ оплаты.')}</li>
-          <li>${L('Ҳама амалҳои пардохт ва тағйири обуна дар audit log сабт мешаванд.', 'Все платёжные операции и изменения подписки записываются в audit log.')}</li>
-        </ol></div>
-        <div class="card flat"><div class="card-title"><h3>${L('Ҳолати провайдерҳо', 'Статус провайдеров')}</h3></div><div class="status-list">${opts.providers.map((p) => `<div class="status-row"><span class="k">${p.id === 'paddle' ? 'Paddle Billing' : 'Alif Acquiring'}</span><span class="v">${p.id === 'paddle' ? (free ? L('Муваққатан хомӯш', 'Временно отключён') : (p.configured ? '✓ ' + L('тайёр', 'готов') : L('Интизори танзим', 'Ожидает настройки'))) : L('Интизори тасдиқи API', 'Ожидает подтверждения API')}</span></div>`).join('')}</div><div class="tiny muted mt-2">${L('Кортҳои Visa/Mastercard, Alipay, WeChat Pay ва усулҳои маҳаллии Тоҷикистон (масалан, Корти Миллӣ) танҳо вақте дастрасанд, ки провайдер онҳоро дастгирӣ ва администратор фаъол карда бошад.', 'Карты Visa/Mastercard, Alipay, WeChat Pay и локальные методы Таджикистана (например, Корти Милли) доступны только тогда, когда их поддерживает провайдер и они включены администратором.')}</div></div>
+        ${membershipCardHTML(me)}
+        <div class="card flat"><div class="card-title"><h3>Free vs Premium</h3></div><ul class="premium-benefits small"><li>Free: HSK 1, уроки 1–15</li><li>Premium: все 540 уроков, HSK 1–6, 30 дней</li><li>Цена: $6.50 / 30 Days</li><li>Продление: +30 дней после текущей даты окончания</li></ul></div>
       </div>
     </div>`;
 }
@@ -991,8 +1037,7 @@ async function screenProfile() {
         </div>
       </div>
       <div class="stack gap-lg">
-        ${statusCardHTML(me.subscription, { forProfile: true })}
-        ${me.isAdmin || me.freeMode ? '' : `<div class="card flat"><div class="row between wrap"><div><h3 style="font-family:var(--display);font-size:15px">BAO CHINESE PREMIUM</h3><p class="small soft">$6.50 / ${L('моҳ', 'мес.')} · HSK 1–6</p></div><a class="btn btn-primary btn-sm" href="#/premium">${me.premium ? L('Идора кардани обуна', 'Управление подпиской') : L('Кушодани Premium', 'Открыть Premium')}</a></div></div>`}
+        ${membershipCardHTML(me)}
         <div class="card"><div class="card-title"><h3>${L('Огоҳиномаҳо', 'Уведомления')}</h3>${(me.notifications || []).some((n) => !n.readAt) ? `<button class="btn btn-ghost btn-sm" data-action="read-notifications">${L('Хондам', 'Прочитано')}</button>` : ''}</div>${notifs}</div>
         <button class="btn btn-danger btn-block" data-action="logout">${L('Баромад аз ҳисоб', 'Выйти из аккаунта')}</button>
       </div>
@@ -1177,23 +1222,46 @@ function adminStudentDetailHTML(data) {
   </div>
   ${(data.requests || []).length ? `<div class="card mt-3"><div class="card-title"><h3>${L('Дархостҳои пардохт', 'Заявки на оплату')}</h3></div><div class="table-wrap"><table class="data"><thead><tr><th>${L('Фиристод', 'Отправлено')}</th><th class="num">${L('Маблағ', 'Сумма')}</th><th>${L('Тарз', 'Способ')}</th><th>${L('Ҳолат', 'Статус')}</th></tr></thead><tbody>${reqs}</tbody></table></div></div>` : ''}`;
 }
+function adminManualPaymentFormHTML() {
+  const today = new Date().toISOString().slice(0, 10);
+  return `<form id="admin-manual-payment-form" class="card mt-3">
+    <div class="card-title"><h3>MANUAL PAYMENTS · ${L('Записать оплату из WhatsApp', 'Записать оплату из WhatsApp')}</h3><span class="pill">$6.50 · 30 Days</span></div>
+    <p class="small soft mb-2">${L('Если клиент прислал подтверждение в WhatsApp, запишите платёж по email ученика. Статус станет Payment Received; затем проверьте и выдайте Premium.', 'Если клиент прислал подтверждение в WhatsApp, запишите платёж по email ученика. Статус станет Payment Received; затем проверьте и выдайте Premium.')}</p>
+    <div class="form-grid">
+      <div class="field"><label for="manual-email">Email ${L('клиента', 'клиента')} *</label><input class="input" id="manual-email" name="email" type="email" required placeholder="student@example.com" autocomplete="off"></div>
+      <div class="field"><label for="manual-paid-at">${L('Дата получения платежа', 'Дата получения платежа')} *</label><input class="input" id="manual-paid-at" name="paidAt" type="date" value="${today}" max="${today}" required></div>
+      <div class="field"><label for="manual-method">${L('Способ оплаты', 'Способ оплаты')} *</label><select class="input" id="manual-method" name="method"><option value="WhatsApp / банковский перевод">WhatsApp / банковский перевод</option><option value="Korti Milli">Korti Milli</option><option value="Alif">Alif</option><option value="Visa">Visa</option><option value="Mastercard">Mastercard</option><option value="Bank transfer">Bank transfer</option><option value="Cash">Cash</option><option value="Other">Other</option></select></div>
+      <div class="field full"><label for="manual-proof">${L('Подтверждение (ссылка/текст из WhatsApp)', 'Подтверждение (ссылка/текст из WhatsApp)')}</label><input class="input" id="manual-proof" name="proofNote" maxlength="500" placeholder="${L('Например: чек №…, скриншот отправлен в WhatsApp', 'Например: чек №…, скриншот отправлен в WhatsApp')}"></div>
+    </div>
+    <div class="row mt-3"><button class="btn btn-dark" type="submit">+ ${L('Записать платёж', 'Записать платёж')}</button><span class="tiny muted">${L('Сумма фиксированная: $6.50 USD. Premium не активируется автоматически.', 'Сумма фиксированная: $6.50 USD. Premium не активируется автоматически.')}</span></div>
+  </form>`;
+}
 function adminPaymentsOwnerHTML({ payments = [], requests = [], requestCounts = {} }) {
   const cur = state.adminRequestFilter || '';
-  const reqOpts = [['', L('Ҳама', 'Все')], ['pending', proofStatusLabel('pending')], ['approved', proofStatusLabel('approved')], ['rejected', proofStatusLabel('rejected')]];
-  const reqRows = requests.map((r) => `<tr>
-    <td>${r.hasScreenshot ? `<a href="/api/admin/payment-requests/${r.id}/screenshot" target="_blank" rel="noopener" title="${L('Кушодани скриншот', 'Открыть скриншот')}"><img class="proof-thumb" src="/api/admin/payment-requests/${r.id}/screenshot" alt="proof" loading="lazy"></a>` : '<span class="muted">—</span>'}</td>
-    <td>${esc(r.userName || '')}<span class="sub">${esc(r.userEmail || '')}</span></td>
-    <td class="num"><b>${money(r.amountCents, r.currency)}</b><span class="sub">${esc(r.method || '—')}</span></td>
-    <td>${r.paidAt ? fmtDate(r.paidAt) : '—'}<span class="sub">${L('Фиристод', 'Отправлено')}: ${fmtDate(r.createdAt, true)}</span>${r.note ? `<span class="sub">${esc(r.note)}</span>` : ''}</td>
-    <td><span class="badge ${r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'red' : 'amber'}">${esc(proofStatusLabel(r.status))}</span>${r.reviewNote ? `<span class="sub">${esc(r.reviewNote)}</span>` : ''}${r.reviewedAt ? `<span class="sub">${fmtDate(r.reviewedAt, true)}</span>` : ''}</td>
-    <td>${r.status === 'pending' ? `<div class="row wrap" style="gap:6px"><button class="btn btn-primary btn-sm" data-action="admin-request-approve" data-id="${r.id}">✓ ${L('Тасдиқ — 30 рӯз', 'Подтвердить — 30 дней')}</button><button class="btn btn-danger btn-sm" data-action="admin-request-reject" data-id="${r.id}">✕ ${L('Рад', 'Отклонить')}</button></div>` : '—'}</td>
-  </tr>`).join('');
+  const reqOpts = [['', 'Все'], ['pending', 'Pending'], ['payment_received', 'Payment Received'], ['verified', 'Verified'], ['premium_activated', 'Premium Activated'], ['rejected', 'Rejected']];
+  const reqRows = requests.map((r) => {
+    let actions = '—';
+    if (r.status === 'pending') actions = `<div class="row wrap" style="gap:6px"><button class="btn btn-primary btn-sm" data-action="admin-request-received" data-id="${r.id}">💵 Payment Received</button><button class="btn btn-danger btn-sm" data-action="admin-request-reject" data-id="${r.id}">Reject</button></div>`;
+    else if (r.status === 'payment_received') actions = `<div class="row wrap" style="gap:6px"><button class="btn btn-primary btn-sm" data-action="admin-request-verify" data-id="${r.id}">✓ Verified</button><button class="btn btn-danger btn-sm" data-action="admin-request-reject" data-id="${r.id}">Reject</button></div>`;
+    else if (r.status === 'verified') actions = `<div class="row wrap" style="gap:6px;align-items:center"><input class="input" type="number" min="1" max="3650" value="${r.durationDays || 30}" id="req-days-${r.id}" style="max-width:78px" aria-label="days"><button class="btn btn-primary btn-sm" data-action="admin-request-activate" data-id="${r.id}" data-renew="${r.premiumActive ? 'true' : 'false'}">${r.premiumActive ? '↻ Renew Premium' : '✦ Grant Premium'}</button><button class="btn btn-danger btn-sm" data-action="admin-request-reject" data-id="${r.id}">Reject</button></div>`;
+    return `<tr>
+      <td>${r.hasScreenshot ? `<a href="/api/admin/payment-requests/${r.id}/screenshot" target="_blank" rel="noopener" title="Открыть скриншот"><img class="proof-thumb" src="/api/admin/payment-requests/${r.id}/screenshot" alt="proof" loading="lazy"></a>` : '<span class="muted">—</span>'}</td>
+      <td>${esc(r.userName || '')}<span class="sub">${esc(r.userEmail || r.email || '')}</span></td>
+      <td class="num"><b>${money(r.amountCents, r.currency)}</b><span class="sub">${esc(r.currency || 'USD')} · ${esc(r.method || '—')}</span></td>
+      <td>${r.paidAt ? fmtDate(r.paidAt) : '—'}<span class="sub">Получено: ${r.paymentReceivedAt ? fmtDate(r.paymentReceivedAt, true) : '—'}</span>${r.activatedAt ? `<span class="sub">Активация: ${fmtDate(r.activatedAt, true)}</span>` : ''}</td>
+      <td>${r.note ? esc(r.note) : '—'}<span class="sub">Отправлено: ${fmtDate(r.createdAt, true)}</span>${r.note ? `<span class="sub">Подтверждение: ${esc(r.note)}</span>` : ''}</td>
+      <td><span class="badge ${proofStatusClass(r.status)}">${esc(proofStatusLabel(r.status))}</span>${r.reviewNote ? `<span class="sub">${esc(r.reviewNote)}</span>` : ''}${r.premiumExpiresAt ? `<span class="sub">Premium до: ${fmtDate(r.premiumExpiresAt)}</span>` : ''}</td>
+      <td><span class="badge ${r.premiumActive ? 'green' : (r.premiumStatus === 'PREMIUM EXPIRED' ? 'amber' : '')}">${esc(r.premiumStatus || 'FREE')}</span></td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join('');
   const payCur = state.paymentFilter || '';
   const payOpts = [['', L('Ҳама', 'Все')], ['succeeded', payStatusLabel('succeeded')], ['failed', payStatusLabel('failed')], ['pending', payStatusLabel('pending')], ['refunded', payStatusLabel('refunded')], ['disputed', payStatusLabel('disputed')]];
-  return `<div class="card"><div class="card-title"><h3>${L('Дархостҳои пардохт (скриншотҳо)', 'Заявки на оплату (скриншоты)')}</h3><div class="row wrap"><span class="pill">${L('Дар интизорӣ', 'На проверке')}: ${requestCounts.pending ?? 0}</span><select class="input" style="width:auto;padding:7px 10px;font-size:13px" data-change="admin-request-filter">${reqOpts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
-    ${reqRows ? `<div class="table-wrap"><table class="data"><thead><tr><th>${L('Скриншот', 'Скриншот')}</th><th>${L('Донишҷӯ', 'Студент')}</th><th class="num">${L('Маблағ', 'Сумма')}</th><th>${L('Санаи пардохт', 'Дата платежа')}</th><th>${L('Ҳолат', 'Статус')}</th><th>${L('Амалҳо', 'Действия')}</th></tr></thead><tbody>${reqRows}</tbody></table></div>` : `<div class="empty"><b>${L('Дархостҳо нестанд', 'Заявок нет')}</b>${L('Донишҷӯён скриншоти пардохтро дар саҳифаи Premium мефиристанд.', 'Студенты отправляют скриншот оплаты на странице Premium.')}</div>`}
-    <div class="tiny muted mt-2">${L('Тасдиқ Premium-ро барои 30 рӯз фаъол мекунад, пардохтро бо санаи воридшуда дар таърих сабт мекунад ва ба донишҷӯ огоҳинома мефиристад.', 'Подтверждение активирует Premium на 30 дней, записывает платёж с указанной датой в историю и отправляет уведомление студенту.')}</div>
+  return `<div class="card"><div class="card-title"><h3>MANUAL PAYMENTS · ${L('Ручные платежи', 'Ручные платежи')} · ${requestCounts.total ?? requests.length}</h3><div class="row wrap"><span class="pill">Pending: ${requestCounts.pending ?? 0}</span><span class="pill">Payment Received: ${requestCounts.payment_received ?? 0}</span><span class="pill">Verified: ${requestCounts.verified ?? 0}</span><span class="pill">Activated: ${requestCounts.premium_activated ?? 0}</span><select class="input" style="width:auto;padding:7px 10px;font-size:13px" data-change="admin-request-filter">${reqOpts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
+    ${reqRows ? `<div class="table-wrap"><table class="data"><thead><tr><th>Подтверждение</th><th>Клиент</th><th>Сумма / способ</th><th>Дата оплаты</th><th>Подтверждение оплаты</th><th>Статус платежа</th><th>Статус Premium</th><th>Действия</th></tr></thead><tbody>${reqRows}</tbody></table></div>` : `<div class="empty"><b>Заявок пока нет</b>Запишите оплату из WhatsApp или дождитесь загрузки скриншота учеником.</div>`}
+    <div class="tiny muted mt-2">Скриншот клиента не активирует Premium автоматически. Только главный администратор подтверждает оплату: Pending → Payment Received → Verified → Grant Premium / Renew Premium. При активном Premium продление добавляет 30 дней после текущей даты окончания.</div>
   </div>
+  ${adminManualPaymentFormHTML()}
   <div class="card mt-3"><div class="card-title"><h3>${L('Таърихи пардохтҳо', 'История платежей')} · ${payments.length}</h3><div class="row wrap"><select class="input" style="width:auto;padding:7px 10px;font-size:13px" data-change="payment-filter">${payOpts.map(([v, l]) => `<option value="${v}" ${payCur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><a class="btn btn-dark btn-sm" href="/api/admin/export/payments.csv${payCur ? '?status=' + encodeURIComponent(payCur) : ''}" download>⬇ CSV</a></div></div>${paymentsTableHTML(payments)}</div>`;
 }
 function adminSubtabsHTML(tab, items) {
@@ -1244,7 +1312,7 @@ function adminSubscriptionsTabHTML(data) {
 }
 function adminPaymentsTabHTML(data) {
   const sub = state.adminSub.payments || 'history';
-  const tabs = adminSubtabsHTML('payments', [['history', L('Пардохтҳо ва дархостҳо', 'Платежи и заявки')], ['payouts', L('Пардохтҳо ба ҳисоб', 'Выплаты на счёт')]]);
+  const tabs = adminSubtabsHTML('payments', [['history', 'MANUAL PAYMENTS'], ['payouts', L('Пардохтҳо ба ҳисоб', 'Выплаты на счёт')]]);
   return tabs + (sub === 'payouts' ? adminPayoutsHTML(data.payouts || {}) : adminPaymentsOwnerHTML(data));
 }
 function adminLessonsTabHTML(data) {
@@ -1957,11 +2025,31 @@ async function handleAdminAction(action, el) {
   if (action === 'admin-2fa-setup-cancel') { state.admin2fa.setup = null; await render({ keepScroll: true }); return true; }
   if (action === 'admin-2fa-backup-close') { state.admin2fa.backupCodes = null; await render({ keepScroll: true }); return true; }
   if (action === 'admin-2fa-disable-toggle') { state.admin2fa.disableOpen = !state.admin2fa.disableOpen; await render({ keepScroll: true }); return true; }
-  if (action === 'admin-request-approve') {
+  if (action === 'admin-request-received') {
     const id = Number(el.dataset.id);
-    if (!window.confirm(L('Пардохтро тасдиқ кунед? Premium барои 30 рӯз фаъол мешавад ва пардохт дар таърих сабт мегардад.', 'Подтвердить платёж? Premium активируется на 30 дней, платёж запишется в историю.'))) return true;
+    if (!window.confirm('Подтвердить получение денег? Статус станет Payment Received.')) return true;
     el.disabled = true;
-    try { const res = await api('/api/admin/payment-requests/' + id + '/approve', { method: 'POST', body: { days: 30 } }); toast(`${L('Тасдиқ шуд. Premium то', 'Подтверждено. Premium до')} ${fmtDate(res.expiresAt)}`, 'success'); await render({ keepScroll: true }); }
+    try { await api('/api/admin/payment-requests/' + id + '/received', { method: 'POST', body: {} }); toast('Статус: Payment Received', 'success'); await render({ keepScroll: true }); }
+    catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-request-verify') {
+    const id = Number(el.dataset.id);
+    if (!window.confirm('Подтвердить проверку платежа? Статус станет Verified.')) return true;
+    el.disabled = true;
+    try { await api('/api/admin/payment-requests/' + id + '/verify', { method: 'POST', body: {} }); toast('Статус: Verified', 'success'); await render({ keepScroll: true }); }
+    catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
+    return true;
+  }
+  if (action === 'admin-request-activate') {
+    const id = Number(el.dataset.id); const renew = el.dataset.renew === 'true';
+    const days = Math.max(1, Math.min(3650, Number(document.getElementById('req-days-' + id)?.value) || 30));
+    const text = renew
+      ? `Продлить Premium на ${days} дней? Новый период начнётся после текущей даты окончания и не сократит оплаченный период.`
+      : `Выдать Premium на ${days} дней? Доступ откроется сразу после подтверждения.`;
+    if (!window.confirm(text)) return true;
+    el.disabled = true;
+    try { const res = await api('/api/admin/payment-requests/' + id + '/activate', { method: 'POST', body: { days } }); toast(`${res.renewal ? 'Premium продлён до' : 'Premium активирован до'} ${fmtDate(res.expiresAt)}`, 'success'); await render({ keepScroll: true }); }
     catch (error) { toast(errMsg(error), 'error'); el.disabled = false; }
     return true;
   }
@@ -2268,6 +2356,18 @@ async function onSubmit(e) {
       return;
     }
     if (id === 'admin-student-search-form') { e.preventDefault(); state.adminStudentSearch = String(document.getElementById('admin-student-search')?.value || '').trim(); state.adminStudentView = null; state.adminPremiumFor = null; await render(); return; }
+    if (id === 'admin-manual-payment-form') {
+      e.preventDefault(); const fd = new FormData(form);
+      const body = { email: String(fd.get('email') || '').trim(), paidAt: String(fd.get('paidAt') || ''), method: String(fd.get('method') || ''), proofNote: String(fd.get('proofNote') || '') };
+      if (!body.email) { toast(L('Введите email ученика.', 'Введите email ученика.'), 'error'); return; }
+      const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      try {
+        await api('/api/admin/manual-payments', { method: 'POST', body });
+        toast(L('Платёж записан. Статус: Payment Received.', 'Платёж записан. Статус: Payment Received.'), 'success');
+        await render({ keepScroll: true });
+      } catch (error) { toast(errMsg(error), 'error'); if (btn) btn.disabled = false; }
+      return;
+    }
     if (id === 'grant-premium-form') {
       e.preventDefault(); const fd = new FormData(form);
       const body = { email: String(fd.get('email') || '').trim(), plan: String(fd.get('plan') || 'Premium'), days: Number(fd.get('days')) || 30, note: String(fd.get('note') || '') };

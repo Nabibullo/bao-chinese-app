@@ -8,9 +8,10 @@ import {
   getSubscription, hasPremiumAccess, getCurriculumOverview, getLessonRow, getLessonInfo, buildLessonExercises, completeLesson,
   listVocabulary, getVocabularyById, updateVocabulary, importVocabularyRows, getNotifications, markNotificationsRead, getUserStats,
   adminOverview, adminPayments, adminSubscriptions, adminPayouts, upsertPayout, adminUsers, adminVocabularyCounts, adminListLessons, setLessonAccess,
-  normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode,
+  normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode, getMembership, manualPaymentConfig,
   adminStudents, adminStudentDetail, adminActivatePremium, adminDeactivatePremium, adminSetPremiumExpiry, adminExtendSubscription,
   createPaymentRequest, listPaymentRequestsForUser, getPaymentRequest, adminPaymentRequests, paymentRequestCounts, adminReviewPaymentRequest,
+  markPaymentRequestReceived, verifyPaymentRequest, activateManualPayment, rejectPaymentRequest, adminCreateManualPayment,
   adminGetLesson, adminCreateLesson, adminUpdateLesson, adminDeleteLesson, adminSetLessonWords, adminCreateVocabulary, adminDeleteVocabulary,
   adminSetStudentStatus, adminGrantPremiumByEmail, adminGrantAction, adminGetGrants, adminReturnToFree,
   adminLevels, adminSetLevelAccess, adminAnalytics, getOwnerTwoFactorState, startOwnerTwoFactorSetup, enableOwnerTwoFactor,
@@ -50,7 +51,7 @@ function adminError(code, message) {
     STUDENT_NOT_FOUND: 404, SUBSCRIPTION_NOT_FOUND: 404, REQUEST_NOT_FOUND: 404, LESSON_NOT_FOUND: 404, WORD_NOT_FOUND: 404, GRANT_NOT_FOUND: 404,
     NO_ACTIVE_SUBSCRIPTION: 400, ALREADY_REVIEWED: 409, INVALID_DATE: 400, INVALID_LEVEL: 400, INVALID_LESSON_NO: 400,
     LESSON_NUMBER_TAKEN: 409, OWNER_ACCOUNT: 400, PROVIDER_MANAGED: 400, UNKNOWN_WORD: 400, HANZI_PINYIN_REQUIRED: 400, BAD_ACTION: 400,
-    GRANT_NOT_ACTIVE: 400, GRANT_NOT_PAUSED: 400, NO_ACTIVE_GRANT: 400, INVALID_PLAN: 400, INVALID_STATUS: 400, INVALID_EMAIL: 400,
+    GRANT_NOT_ACTIVE: 400, GRANT_NOT_PAUSED: 400, NO_ACTIVE_GRANT: 400, INVALID_PLAN: 400, INVALID_STATUS: 400,     INVALID_EMAIL: 400, INVALID_PAYMENT_STATUS: 409,
     ALREADY_ENABLED: 409, NO_PENDING_SETUP: 400, INVALID_2FA_CODE: 400, NOT_ENABLED: 400, BAD_CURRENT_PASSWORD: 400,
   }[code] || 400;
   return new HttpError(status, code, message ? { message } : {});
@@ -123,6 +124,7 @@ function mePayload(user) {
   const sub = getSubscription(user.id);
   return {
     user: publicUser(user), subscription: sub, premium: hasPremiumAccess(user), isAdmin: isOwner(user), freeMode: isFreeMode(),
+    membership: getMembership(user), manualPayment: manualPaymentConfig(),
     stats: getUserStats(user.id), notifications: getNotifications(user.id), plan: getPlan(),
   };
 }
@@ -265,13 +267,15 @@ route('GET', '/api/curriculum', async (ctx) => getCurriculumOverview(ctx.user), 
 route('GET', '/api/lessons/:id', async (ctx) => {
   const lessonId = Number(ctx.params.id);
   const lesson = getLessonRow(lessonId);
-  if (!lesson) throw new HttpError(404, 'LESSON_NOT_FOUND');
+  if (!lesson || !lesson.is_published) throw new HttpError(404, 'LESSON_NOT_FOUND');
   if (lesson.is_premium && !hasPremiumAccess(ctx.user)) throw new HttpError(402, 'PREMIUM_REQUIRED', { lesson: getLessonInfo(lesson, ctx.user.id) });
   const lang = ctx.query.lang === 'ru' ? 'ru' : ctx.query.lang === 'tg' ? 'tg' : ctx.user.preferred_lang;
   return buildLessonExercises(lessonId, lang);
 }, { auth: true });
 route('POST', '/api/lessons/:id/complete', async (ctx) => {
   const lang = ctx.body?.lang === 'ru' ? 'ru' : ctx.body?.lang === 'tg' ? 'tg' : ctx.user.preferred_lang;
+  const lesson = getLessonRow(Number(ctx.params.id));
+  if (!lesson || !lesson.is_published) throw new HttpError(404, 'LESSON_NOT_FOUND');
   try { return completeLesson(ctx.user, Number(ctx.params.id), ctx.body?.answers, lang); }
   catch (error) {
     if (error.code === 'PREMIUM_REQUIRED') throw new HttpError(402, 'PREMIUM_REQUIRED');
@@ -293,7 +297,7 @@ route('GET', '/api/vocabulary', async (ctx) => {
 route('GET', '/api/subscription/payment-options', async (ctx) => {
   const options = paymentOptions();
   const business = getSetting('business.profile');
-  return { ...options, business, retryPolicy: getRetryPolicy(), subscription: getSubscription(ctx.user.id), premium: hasPremiumAccess(ctx.user), freeMode: isFreeMode() };
+  return { ...options, business, manualPayment: manualPaymentConfig(), retryPolicy: getRetryPolicy(), subscription: getSubscription(ctx.user.id), premium: hasPremiumAccess(ctx.user), membership: getMembership(ctx.user), freeMode: isFreeMode() };
 }, { auth: true });
 
 route('POST', '/api/subscription/checkout', async (ctx) => {
@@ -331,11 +335,12 @@ route('POST', '/api/subscription/update-payment-method', async (ctx) => {
 /* --- student: payment proof requests --- */
 route('GET', '/api/payment-requests', async (ctx) => ({ requests: listPaymentRequestsForUser(ctx.user.id) }), { auth: true });
 route('POST', '/api/payment-requests', async (ctx) => {
-  if (isFreeMode()) throw new HttpError(403, 'FREE_MODE', { message: 'Payments are paused during the free development period.' });
+  // Manual WhatsApp payment is independent of provider checkout and free mode.
   rateLimit(`proof:${ctx.user.id}`, 10, 10 * 60 * 1000);
+  const plan = getPlan();
   const b = ctx.body || {};
   const amountCents = centsFromDecimal(b.amount);
-  if (!(amountCents > 0) || amountCents > 100000000) throw new HttpError(400, 'INVALID_AMOUNT');
+  if (amountCents !== plan.priceCents) throw new HttpError(400, 'INVALID_AMOUNT', { message: `Bao Chinese Premium costs ${plan.priceCents / 100} ${plan.currency}.` });
   if (!b.screenshotBase64) throw new HttpError(400, 'SCREENSHOT_REQUIRED');
   let buffer;
   try { buffer = Buffer.from(String(b.screenshotBase64).replace(/^data:[^,]*,/, ''), 'base64'); } catch { throw new HttpError(400, 'BAD_IMAGE'); }
@@ -349,7 +354,7 @@ route('POST', '/api/payment-requests', async (ctx) => {
   const filename = `proof-${ctx.user.id}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${img.ext}`;
   fs.writeFileSync(path.join(PROOFS_DIR, filename), buffer, { mode: 0o600 });
   const request = createPaymentRequest(ctx.user.id, {
-    amountCents, currency: 'USD', method: String(b.method || '').trim(), paidAt, note: String(b.note || '').trim(),
+    amountCents, currency: plan.currency || 'USD', method: String(b.method || '').trim(), paidAt, note: String(b.note || '').trim(),
     screenshotPath: filename, screenshotMime: img.mime, screenshotName: String(b.filename || '').slice(0, 160),
   }, ctx.ip);
   return [201, { ok: true, request }];
@@ -454,6 +459,12 @@ route('POST', '/api/admin/students/:id/premium', async (ctx) => {
   return result;
 }, admin);
 route('GET', '/api/admin/payment-requests', async (ctx) => ({ requests: adminPaymentRequests({ status: ctx.query.status || '', limit: 250 }), counts: paymentRequestCounts() }), admin);
+route('POST', '/api/admin/manual-payments', async (ctx) => {
+  const b = ctx.body || {};
+  const result = adminCreateManualPayment({ email: b.email, method: b.method, paidAt: b.paidAt, proofNote: b.proofNote || b.note || '', actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return [201, result];
+}, admin);
 route('GET', '/api/admin/payment-requests/:id/screenshot', async (ctx) => {
   const req = getPaymentRequest(Number(ctx.params.id));
   if (!req || !req.screenshot_path) throw new HttpError(404, 'SCREENSHOT_NOT_FOUND');
@@ -464,6 +475,24 @@ route('GET', '/api/admin/payment-requests/:id/screenshot', async (ctx) => {
   ctx.res.writeHead(200, { 'Content-Type': req.screenshot_mime || 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'no-store', 'Content-Disposition': `inline; filename="proof-${req.id}.${ext}"` });
   ctx.res.end(data);
   return null;
+}, admin);
+route('POST', '/api/admin/payment-requests/:id/received', async (ctx) => {
+  const b = ctx.body || {};
+  const result = markPaymentRequestReceived(Number(ctx.params.id), { note: b.note || '', actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
+}, admin);
+route('POST', '/api/admin/payment-requests/:id/verify', async (ctx) => {
+  const b = ctx.body || {};
+  const result = verifyPaymentRequest(Number(ctx.params.id), { note: b.note || '', actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
+}, admin);
+route('POST', '/api/admin/payment-requests/:id/activate', async (ctx) => {
+  const b = ctx.body || {};
+  const result = activateManualPayment(Number(ctx.params.id), { days: b.days ?? 30, expiresAt: b.expiresAt || null, note: b.note || '', actorId: ctx.user.id, ip: ctx.ip });
+  if (result.error) throw adminError(result.error);
+  return result;
 }, admin);
 route('POST', '/api/admin/payment-requests/:id/approve', async (ctx) => {
   const b = ctx.body || {};

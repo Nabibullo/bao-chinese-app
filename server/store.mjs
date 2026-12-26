@@ -33,6 +33,24 @@ export function setFreeMode(enabled, { actorId = null, ip = null } = {}) {
   return { freeMode: next.free_mode };
 }
 
+export const PREMIUM_DURATION_DAYS = 30;
+export const DEFAULT_WHATSAPP_NUMBER = '992908802800';
+// Public configuration for the manual Premium purchase through WhatsApp.
+export function manualPaymentConfig() {
+  const plan = getPlan();
+  const whatsappNumber = String(process.env.WHATSAPP_NUMBER || DEFAULT_WHATSAPP_NUMBER).replace(/\D/g, '');
+  return {
+    productName: 'Bao Chinese Premium',
+    priceCents: plan.priceCents,
+    priceLabel: `$${(plan.priceCents / 100).toFixed(2)}`,
+    currency: plan.currency || 'USD',
+    durationDays: PREMIUM_DURATION_DAYS,
+    whatsappNumber,
+    whatsappUrl: `https://wa.me/${whatsappNumber}`,
+    messageTemplate: `Hello! I want to purchase Bao Chinese Premium for $${(plan.priceCents / 100).toFixed(2)} (${PREMIUM_DURATION_DAYS} days). My registered email is: {{email}}.`,
+  };
+}
+
 /* ---------- schema ---------- */
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
@@ -232,6 +250,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE TABLE IF NOT EXISTS payment_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email_snapshot TEXT,
   amount_cents INTEGER NOT NULL,
   currency TEXT NOT NULL DEFAULT 'USD',
   method TEXT,
@@ -241,12 +260,22 @@ CREATE TABLE IF NOT EXISTS payment_requests (
   screenshot_mime TEXT,
   screenshot_name TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
+  payment_received_at TEXT,
+  verified_at TEXT,
+  activated_at TEXT,
+  duration_days INTEGER,
+  premium_expires_at TEXT,
+  grant_id INTEGER,
   reviewed_by INTEGER,
   reviewed_at TEXT,
   review_note TEXT,
   payment_id INTEGER,
   subscription_id INTEGER,
   created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  name TEXT PRIMARY KEY,
+  applied_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_payment_requests_user ON payment_requests(user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_payment_requests_status ON payment_requests(status, id DESC);
@@ -309,6 +338,14 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'last_l
 if (!db.prepare('PRAGMA table_info(lessons)').all().some((c) => c.name === 'is_custom')) {
   db.exec('ALTER TABLE lessons ADD COLUMN is_custom INTEGER NOT NULL DEFAULT 0');
 }
+// Non-destructive migration: manual payment lifecycle columns.
+const paymentRequestCols = db.prepare('PRAGMA table_info(payment_requests)').all().map((c) => c.name);
+for (const [column, ddl] of [
+  ['email_snapshot', 'TEXT'], ['payment_received_at', 'TEXT'], ['verified_at', 'TEXT'], ['activated_at', 'TEXT'],
+  ['duration_days', 'INTEGER'], ['premium_expires_at', 'TEXT'], ['grant_id', 'INTEGER'],
+]) {
+  if (!paymentRequestCols.includes(column)) db.exec(`ALTER TABLE payment_requests ADD COLUMN ${column} ${ddl}`);
+}
 
 export function audit(userId, action, entityType = null, entityId = null, meta = null, ip = null) {
   db.prepare('INSERT INTO audit_logs (user_id, action, entity_type, entity_id, meta_json, ip, created_at) VALUES (?,?,?,?,?,?,?)')
@@ -354,8 +391,8 @@ export const DEFAULT_SETTINGS = {
   'business.profile': { legal_name: '', bank_name: '', bank_account_last4: '', support_email: '' },
   // Owner two-factor authentication (TOTP, RFC 6238). Secret and backup codes are stored encrypted.
   'security.owner_2fa': { enabled: false, secret: '', pending_secret: '', backup_codes: [], enabled_at: null },
-  // Development free mode: default ON. Set free_mode to false to restore paid Premium access.
-  'platform.access': { free_mode: true },
+  // Paid Premium is the default. The owner can still enable the temporary free mode in admin settings.
+  'platform.access': { free_mode: false },
 };
 const SECRET_FIELDS = { 'provider.alif': ['password'], 'provider.paddle': ['api_key', 'webhook_secret'] };
 const ENCRYPTED_KEYS = new Set(['provider.alif', 'provider.paddle', 'security.owner_2fa']);
@@ -732,6 +769,40 @@ export function getSubscription(userId) {
 export function hasPremiumAccess(user) {
   return Boolean(getEffectiveAccess(user).premium);
 }
+// Membership card for the student dashboard. Status is calculated on the server and never taken from localStorage.
+export function getMembership(user) {
+  if (!user) return null;
+  const nowMs = Date.now();
+  const paid = user.id ? getLatestPaidSubscriptionRow(user.id) : null;
+  const grant = user.id ? getLatestGrantRow(user.id) : null; // also expires a due manual grant lazily
+  const paidActive = Boolean(paid && ['active', 'trialing', 'past_due'].includes(paid.status));
+  const grantActive = Boolean(grant && grant.status === 'active');
+  const daysLeft = (iso) => {
+    if (!iso) return 0;
+    const diff = Date.parse(iso) - nowMs;
+    return diff > 0 ? Math.ceil(diff / 86400000) : 0;
+  };
+  if (isOwner(user)) {
+    return { status: 'PREMIUM ACTIVE', code: 'premium_active', registeredEmail: user.email, activationDate: user.created_at || null, expirationDate: null, daysRemaining: null, source: 'owner', premium: true };
+  }
+  if (grantActive) {
+    return { status: 'PREMIUM ACTIVE', code: 'premium_active', registeredEmail: user.email, activationDate: grant.starts_at || null, expirationDate: grant.expires_at || null, daysRemaining: daysLeft(grant.expires_at), source: 'manual', premium: true };
+  }
+  if (paidActive) {
+    return { status: 'PREMIUM ACTIVE', code: 'premium_active', registeredEmail: user.email, activationDate: paid.current_period_start || paid.created_at || null, expirationDate: paid.current_period_end || null, daysRemaining: daysLeft(paid.current_period_end), source: 'paid', premium: true };
+  }
+  const grantExpired = Boolean(grant && grant.status === 'expired');
+  const paidExpired = Boolean(paid && paid.status === 'expired');
+  if (grantExpired || paidExpired) {
+    return {
+      status: 'PREMIUM EXPIRED', code: 'premium_expired', registeredEmail: user.email,
+      activationDate: grantExpired ? grant.starts_at : (paid?.current_period_start || paid?.created_at || null),
+      expirationDate: grantExpired ? grant.expires_at : (paid?.current_period_end || null),
+      daysRemaining: 0, source: grantExpired ? 'manual' : 'paid', premium: false,
+    };
+  }
+  return { status: 'FREE', code: 'free', registeredEmail: user.email, activationDate: null, expirationDate: null, daysRemaining: 0, source: 'none', premium: false };
+}
 export function createPendingSubscription(userId, provider, extra = {}) {
   const plan = getPlan();
   const existing = getLatestSubscriptionRow(userId);
@@ -863,13 +934,14 @@ function shuffleWith(list, rnd) {
 export function listVocabulary({ curriculum = '3.0', level = null, search = '', page = 1, limit = 24, premium = false }) {
   const cur = normalizeCurriculum(curriculum);
   const lvl = Number(level) || null;
-  if (!premium) {
-    if (lvl && lvl !== 1) { const err = new Error('PREMIUM_REQUIRED'); err.code = 'PREMIUM_REQUIRED'; throw err; }
-  }
+  if (!premium && lvl && lvl !== 1) { const err = new Error('PREMIUM_REQUIRED'); err.code = 'PREMIUM_REQUIRED'; throw err; }
   const where = ['curriculum = ?'];
   const params = [cur];
-  if (lvl) { where.push('level = ?'); params.push(lvl); }
-  else if (!premium) { where.push('level = 1'); }
+  if (!premium) {
+    // Free accounts only see words attached to the first 15 free HSK 1 lessons.
+    where.push('id IN (SELECT lw.vocabulary_id FROM lesson_words lw JOIN lessons l ON l.id = lw.lesson_id WHERE l.curriculum = ? AND l.level = 1 AND l.lesson_no BETWEEN 1 AND 15 AND l.is_premium = 0 AND l.is_published = 1)');
+    params.push(cur);
+  } else if (lvl) { where.push('level = ?'); params.push(lvl); }
   const q = String(search || '').trim();
   if (q) {
     where.push('(hanzi LIKE ? OR pinyin LIKE ? OR pinyin_numbered LIKE ? OR en LIKE ? OR ru LIKE ? OR tg LIKE ?)');
@@ -912,7 +984,7 @@ export function ensureLessons(curriculum, level) {
       // Custom lessons (created or edited by the owner) keep their own titles and word list.
       if (row && row.is_custom) continue;
       if (!row) {
-        const free = level === 1 || (level === 2 && no <= 5) || (level >= 3 && no === 1);
+        const free = level === 1 && no <= 15;
         const info = db.prepare('INSERT INTO lessons (curriculum, level, unit_no, lesson_no, title_tg, title_ru, is_premium, is_published, created_at) VALUES (?,?,?,?,?,?,?,1,?)')
           .run(cur, level, Math.ceil(no / 10), no, `HSK ${level} · Дарси ${no}`, `HSK ${level} · Урок ${no}`, free ? 0 : 1, nowIso());
         row = { id: Number(info.lastInsertRowid) };
@@ -954,12 +1026,15 @@ export function getCurriculumOverview(user) {
     levels.push({
       level, title: `HSK ${level}`, wordCount, lessonCount: lessonRows.length, completedLessons: done,
       premiumOnly: lessonRows.length > 0 && lessonRows.every((l) => l.is_premium), locked: !premium && lessonRows.some((l) => l.is_premium),
-      lessons: lessonRows.map((l) => ({
-        id: l.id, lessonNo: l.lesson_no, unitNo: l.unit_no, title: { tg: l.title_tg, ru: l.title_ru }, isPremium: Boolean(l.is_premium),
-        locked: Boolean(l.is_premium) && !premium, completed: Boolean(l.completed_at), bestScore: l.best_score || 0,
-        wordCount: db.prepare('SELECT COUNT(*) AS n FROM lesson_words WHERE lesson_id = ?').get(l.id).n,
-        firstWords: db.prepare('SELECT v.hanzi, v.pinyin FROM lesson_words lw JOIN vocabulary v ON v.id = lw.vocabulary_id WHERE lw.lesson_id = ? ORDER BY lw.position LIMIT 3').all(l.id),
-      })),
+      lessons: lessonRows.map((l) => {
+        const locked = Boolean(l.is_premium) && !premium;
+        return {
+          id: l.id, lessonNo: l.lesson_no, unitNo: l.unit_no, title: { tg: l.title_tg, ru: l.title_ru }, isPremium: Boolean(l.is_premium),
+          locked, completed: Boolean(l.completed_at), bestScore: l.best_score || 0,
+          wordCount: db.prepare('SELECT COUNT(*) AS n FROM lesson_words WHERE lesson_id = ?').get(l.id).n,
+          firstWords: locked ? [] : db.prepare('SELECT v.hanzi, v.pinyin FROM lesson_words lw JOIN vocabulary v ON v.id = lw.vocabulary_id WHERE lw.lesson_id = ? ORDER BY lw.position LIMIT 3').all(l.id),
+        };
+      }),
     });
   }
   return { curriculum: cur, premium, freeMode, levels };
@@ -1007,7 +1082,7 @@ export function buildLessonExercises(lessonId, lang = 'tg') {
 export function completeLesson(user, lessonId, answers, lang = 'tg') {
   lessonId = Number(lessonId);
   const lesson = getLessonRow(lessonId);
-  if (!lesson) { const e = new Error('LESSON_NOT_FOUND'); e.code = 'LESSON_NOT_FOUND'; throw e; }
+  if (!lesson || !lesson.is_published) { const e = new Error('LESSON_NOT_FOUND'); e.code = 'LESSON_NOT_FOUND'; throw e; }
   if (lesson.is_premium && !hasPremiumAccess(user)) { const e = new Error('PREMIUM_REQUIRED'); e.code = 'PREMIUM_REQUIRED'; throw e; }
   const pack = buildLessonExercises(lessonId, lang);
   if (!pack) { const e = new Error('LESSON_NOT_FOUND'); e.code = 'LESSON_NOT_FOUND'; throw e; }
@@ -1108,7 +1183,7 @@ export function adminOverview() {
   const monthKey = monthStart.toISOString();
   const monthSucceeded = db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE status = 'succeeded' AND COALESCE(paid_at, created_at) >= ?").get(monthKey).s;
   const monthRefunded = db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE status = 'refunded' AND COALESCE(refunded_at, created_at) >= ?").get(monthKey).s;
-  const pendingRequestCount = db.prepare("SELECT COUNT(*) AS n FROM payment_requests WHERE status = 'pending'").get().n;
+  const pendingRequestCount = db.prepare("SELECT COUNT(*) AS n FROM payment_requests WHERE status IN ('pending','payment_received','verified')").get().n;
   const pendingPaymentCount = pending + pendingRequestCount;
   return {
     currency: plan.currency, plan,
@@ -1242,6 +1317,7 @@ export function adminStudentDetail(userId) {
 function grantDays(days) { return Math.min(3650, Math.max(1, Math.trunc(Number(days) || 30))); }
 function currentGrant(userId) { return db.prepare('SELECT * FROM manual_grants WHERE user_id = ? ORDER BY id DESC LIMIT 1').get(userId) || null; }
 // Grants owner Premium to a student. Stored in manual_grants, separate from paid subscriptions and payment checks.
+// If Premium is already active, a new grant is a renewal: the new period starts after the current expiry date.
 export function adminGrantPremium(userId, { days = 30, expiresAt = null, plan = 'Premium', note = '', actorId = null, ip = null, notify = true } = {}) {
   const user = getUserById(userId);
   if (!user) return { error: 'STUDENT_NOT_FOUND' };
@@ -1249,14 +1325,31 @@ export function adminGrantPremium(userId, { days = 30, expiresAt = null, plan = 
   const planName = String(plan || 'Premium').trim() || 'Premium';
   if (planName.toLowerCase() !== 'premium') return { error: 'INVALID_PLAN' };
   const now = new Date(); const nowS = now.toISOString();
-  let end; let usedDays;
-  if (expiresAt) { end = parseExpiresAt(expiresAt); if (!end) return { error: 'INVALID_DATE' }; usedDays = Math.ceil((end.getTime() - now.getTime()) / 86400000); }
-  else { usedDays = grantDays(days); end = new Date(now.getTime() + usedDays * 86400000); }
-  if (end.getTime() <= now.getTime()) return { error: 'INVALID_DATE' };
   const latest = currentGrant(userId);
+  const latestExpiresMs = latest?.expires_at ? Date.parse(latest.expires_at) : NaN;
+  const activeUnexpired = Boolean(latest && latest.status === 'active' && Number.isFinite(latestExpiresMs) && latestExpiresMs > now.getTime());
+  let end; let usedDays; let renewal = false; let previousExpiresAt = null;
+  if (expiresAt) {
+    end = parseExpiresAt(expiresAt); if (!end) return { error: 'INVALID_DATE' };
+    usedDays = Math.ceil((end.getTime() - now.getTime()) / 86400000);
+  } else {
+    usedDays = grantDays(days);
+    if (activeUnexpired) {
+      renewal = true;
+      previousExpiresAt = latest.expires_at;
+      end = new Date(latestExpiresMs + usedDays * 86400000);
+    } else {
+      end = new Date(now.getTime() + usedDays * 86400000);
+    }
+  }
+  if (end.getTime() <= now.getTime()) return { error: 'INVALID_DATE' };
   let grantId;
   const cleanNote = String(note || '').trim().slice(0, 300) || null;
-  if (latest && ['active', 'paused'].includes(latest.status)) {
+  if (renewal) {
+    db.prepare("UPDATE manual_grants SET plan = ?, expires_at = ?, duration_days = COALESCE(duration_days, 0) + ?, granted_by = ?, note = ?, updated_at = ? WHERE id = ?")
+      .run(planName, end.toISOString(), usedDays, actorId, cleanNote || latest.note, nowS, latest.id);
+    grantId = latest.id;
+  } else if (latest && ['active', 'paused'].includes(latest.status)) {
     db.prepare("UPDATE manual_grants SET plan = ?, status = 'active', starts_at = ?, expires_at = ?, paused_at = NULL, duration_days = ?, granted_by = ?, note = ?, updated_at = ? WHERE id = ?")
       .run(planName, nowS, end.toISOString(), usedDays, actorId, cleanNote || latest.note, nowS, latest.id);
     grantId = latest.id;
@@ -1265,10 +1358,13 @@ export function adminGrantPremium(userId, { days = 30, expiresAt = null, plan = 
       .run(userId, planName, 'active', nowS, end.toISOString(), usedDays, actorId, cleanNote, nowS, nowS);
     grantId = Number(info.lastInsertRowid);
   }
-  if (notify) ensureNotification(userId, 'payment_ok', 'BAO CHINESE PREMIUM активна', `Premium открыт до ${end.toISOString().slice(0, 10)} (решение владельца).`);
-  audit(actorId, 'premium.granted_by_owner', 'manual_grant', grantId, { userId, email: user.email, plan: planName, days: expiresAt ? null : usedDays, expiresAt: end.toISOString(), note: cleanNote }, ip);
+  if (notify) {
+    if (renewal) ensureNotification(userId, 'payment_ok', 'BAO CHINESE PREMIUM продлён', `Premium продлён до ${end.toISOString().slice(0, 10)}. Новый период начинается после текущей даты окончания.`);
+    else ensureNotification(userId, 'payment_ok', 'BAO CHINESE PREMIUM активна', `Premium открыт до ${end.toISOString().slice(0, 10)} (решение владельца).`);
+  }
+  audit(actorId, 'premium.granted_by_owner', 'manual_grant', grantId, { userId, email: user.email, plan: planName, days: expiresAt ? null : usedDays, expiresAt: end.toISOString(), note: cleanNote, renewal, previousExpiresAt }, ip);
   const row = db.prepare('SELECT * FROM manual_grants WHERE id = ?').get(grantId);
-  return { grant: mapGrant(row), subscription: grantAsSubscription(row, true), expiresAt: end.toISOString() };
+  return { grant: mapGrant(row), subscription: grantAsSubscription(row, true), expiresAt: end.toISOString(), renewal };
 }
 export function adminGrantPremiumByEmail({ email, plan = 'Premium', days = 30, expiresAt = null, note = '', actorId = null, ip = null } = {}) {
   const clean = String(email || '').trim().toLowerCase();
@@ -1403,62 +1499,163 @@ export function adminExtendSubscription(subscriptionId, { days = 30, actorId = n
   return { subscription: mapSubscription(db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(row.id)) };
 }
 
-/* ---------- owner: payment requests (screenshots) ---------- */
+/* ---------- owner: manual payments (WhatsApp / screenshot) ---------- */
+const PAYMENT_REQUEST_STATUSES = ['pending', 'payment_received', 'verified', 'rejected', 'premium_activated'];
+function normalizeRequestStatus(status) { return status === 'approved' ? 'premium_activated' : status; }
+function parsePaidAt(value) {
+  const text = String(value || '').trim();
+  if (!text) return null;
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T12:00:00.000Z`) : new Date(text);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
 function mapPaymentRequest(r) {
   return {
-    id: r.id, userId: r.user_id, userEmail: r.user_email || null, userName: r.user_name || null,
+    id: r.id, userId: r.user_id, userEmail: r.user_email || r.email_snapshot || null, userName: r.user_name || null,
+    email: r.email_snapshot || r.user_email || null,
     amountCents: r.amount_cents, currency: r.currency, method: r.method || '', paidAt: r.paid_at, note: r.note || '',
-    status: r.status, reviewNote: r.review_note || '', reviewedAt: r.reviewed_at, createdAt: r.created_at,
+    status: normalizeRequestStatus(r.status), reviewNote: r.review_note || '', reviewedAt: r.reviewed_at, createdAt: r.created_at,
+    paymentReceivedAt: r.payment_received_at || null, verifiedAt: r.verified_at || null, activatedAt: r.activated_at || null,
+    grantId: r.grant_id || null, premiumExpiresAt: r.premium_expires_at || null, durationDays: r.duration_days || null,
     paymentId: r.payment_id, subscriptionId: r.subscription_id, hasScreenshot: Boolean(r.screenshot_path),
   };
 }
+function decoratePaymentRequest(r) {
+  const mapped = mapPaymentRequest(r);
+  const membership = getMembership(getUserById(r.user_id));
+  mapped.premiumStatus = membership?.status || 'FREE';
+  mapped.premiumActive = Boolean(membership?.premium);
+  mapped.premiumCurrentExpiresAt = membership?.expirationDate || null;
+  return mapped;
+}
 export function createPaymentRequest(userId, data = {}, ip = null) {
+  const user = getUserById(userId);
   const now = nowIso();
-  const info = db.prepare('INSERT INTO payment_requests (user_id, amount_cents, currency, method, paid_at, note, screenshot_path, screenshot_mime, screenshot_name, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-    .run(userId, data.amountCents, data.currency || 'USD', String(data.method || '').slice(0, 60), data.paidAt || null, String(data.note || '').slice(0, 500), data.screenshotPath || null, data.screenshotMime || null, String(data.screenshotName || '').slice(0, 160) || null, 'pending', now);
+  const status = ['pending', 'payment_received'].includes(data.status) ? data.status : 'pending';
+  const info = db.prepare(`INSERT INTO payment_requests
+    (user_id, email_snapshot, amount_cents, currency, method, paid_at, note, screenshot_path, screenshot_mime, screenshot_name, status, payment_received_at, duration_days, reviewed_by, reviewed_at, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    userId, user?.email || null, data.amountCents, data.currency || 'USD', String(data.method || '').slice(0, 60), data.paidAt || null,
+    String(data.note || '').slice(0, 500), data.screenshotPath || null, data.screenshotMime || null, String(data.screenshotName || '').slice(0, 160) || null,
+    status, status === 'payment_received' ? (data.paymentReceivedAt || now) : null, data.durationDays || PREMIUM_DURATION_DAYS,
+    data.actorId || null, status === 'payment_received' ? now : null, now,
+  );
   const id = Number(info.lastInsertRowid);
-  audit(userId, 'payment_request.created', 'payment_request', id, { amountCents: data.amountCents, currency: data.currency || 'USD', method: data.method || '' }, ip);
+  audit(data.actorId || userId, data.actorId ? 'payment_request.created_by_owner' : 'payment_request.created', 'payment_request', id, { userId, email: user?.email || null, amountCents: data.amountCents, currency: data.currency || 'USD', method: data.method || '', status }, ip);
   return mapPaymentRequest(db.prepare('SELECT * FROM payment_requests WHERE id = ?').get(id));
 }
 export function listPaymentRequestsForUser(userId) {
-  return db.prepare('SELECT * FROM payment_requests WHERE user_id = ? ORDER BY id DESC LIMIT 30').all(userId).map(mapPaymentRequest);
+  return db.prepare('SELECT * FROM payment_requests WHERE user_id = ? ORDER BY id DESC LIMIT 30').all(userId).map(decoratePaymentRequest);
 }
 export function getPaymentRequest(id) { return db.prepare('SELECT * FROM payment_requests WHERE id = ?').get(id) || null; }
 export function adminPaymentRequests({ status = '', limit = 200 } = {}) {
   const where = []; const params = [];
-  if (status) { where.push('r.status = ?'); params.push(status); }
-  const rows = db.prepare(`SELECT r.*, u.email AS user_email, u.name AS user_name FROM payment_requests r JOIN users u ON u.id = r.user_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.id DESC LIMIT ?`).all(...params, Math.min(500, Number(limit) || 200));
-  return rows.map(mapPaymentRequest);
+  const wanted = normalizeRequestStatus(status);
+  if (wanted) {
+    if (wanted === 'premium_activated') { where.push("r.status IN ('premium_activated','approved')"); }
+    else { where.push('r.status = ?'); params.push(wanted); }
+  }
+  const rows = db.prepare(`SELECT r.*, u.email AS user_email, u.name AS user_name FROM payment_requests r JOIN users u ON u.id = r.user_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'payment_received' THEN 1 WHEN 'verified' THEN 2 ELSE 3 END, r.id DESC LIMIT ?`).all(...params, Math.min(500, Number(limit) || 200));
+  return rows.map(decoratePaymentRequest);
 }
 export function paymentRequestCounts() {
-  const out = { pending: 0, approved: 0, rejected: 0, total: 0 };
-  for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM payment_requests GROUP BY status').all()) { if (out[r.status] !== undefined) out[r.status] = r.n; out.total += r.n; }
+  const out = { pending: 0, payment_received: 0, verified: 0, premium_activated: 0, rejected: 0, approved: 0, total: 0 };
+  for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM payment_requests GROUP BY status').all()) {
+    const key = normalizeRequestStatus(r.status);
+    if (out[key] !== undefined) out[key] += r.n;
+    out.total += r.n;
+  }
+  out.approved = out.premium_activated;
   return out;
 }
-export function adminReviewPaymentRequest(id, { action = 'approve', days = 30, expiresAt = null, note = '', actorId = null, ip = null } = {}) {
+export function adminCreateManualPayment({ email, method = '', paidAt = '', proofNote = '', actorId = null, ip = null } = {}) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) return { error: 'INVALID_EMAIL' };
+  const user = findUserByEmail(clean);
+  if (!user) return { error: 'STUDENT_NOT_FOUND' };
+  if (isOwner(user)) return { error: 'OWNER_ACCOUNT' };
+  const plan = getPlan();
+  const paid = paidAt ? parsePaidAt(paidAt) : new Date().toISOString();
+  if (!paid) return { error: 'INVALID_DATE' };
+  const request = createPaymentRequest(user.id, {
+    amountCents: plan.priceCents, currency: plan.currency || 'USD', method: String(method || '').trim().slice(0, 60) || 'WhatsApp / manual',
+    paidAt: paid, note: String(proofNote || '').trim().slice(0, 500), status: 'payment_received', paymentReceivedAt: nowIso(),
+    durationDays: PREMIUM_DURATION_DAYS, actorId,
+  }, ip);
+  return { ok: true, request: decoratePaymentRequest({ ...getPaymentRequest(request.id), user_email: user.email, user_name: user.name }) };
+}
+export function markPaymentRequestReceived(id, { note = '', actorId = null, ip = null } = {}) {
   const req = getPaymentRequest(id);
   if (!req) return { error: 'REQUEST_NOT_FOUND' };
-  if (req.status !== 'pending') return { error: 'ALREADY_REVIEWED' };
-  const now = nowIso();
-  const cleanNote = String(note || '').trim().slice(0, 500) || null;
-  if (action === 'reject') {
-    db.prepare("UPDATE payment_requests SET status = 'rejected', reviewed_by = ?, reviewed_at = ?, review_note = ? WHERE id = ?").run(actorId, now, cleanNote, id);
-    ensureNotification(req.user_id, 'payment_failed', 'Платёж отклонён', cleanNote ? `Заявка на оплату отклонена. Причина: ${cleanNote}` : 'Заявка на оплату отклонена. Проверьте данные и отправьте новую.');
-    audit(actorId, 'payment_request.rejected', 'payment_request', id, { userId: req.user_id, amountCents: req.amount_cents, note: cleanNote }, ip);
-    return { ok: true, status: 'rejected' };
-  }
-  const grant = adminGrantPremium(req.user_id, { days, expiresAt, actorId, ip, notify: false, note: `Payment request #${req.id}` });
+  const status = normalizeRequestStatus(req.status);
+  if (status !== 'pending') return { error: status === 'premium_activated' || status === 'rejected' ? 'ALREADY_REVIEWED' : 'INVALID_PAYMENT_STATUS' };
+  const now = nowIso(); const cleanNote = String(note || '').trim().slice(0, 500) || null;
+  db.prepare("UPDATE payment_requests SET status = 'payment_received', payment_received_at = ?, reviewed_by = ?, reviewed_at = ?, review_note = COALESCE(?, review_note), email_snapshot = COALESCE(email_snapshot, (SELECT email FROM users WHERE id = payment_requests.user_id)) WHERE id = ?").run(now, actorId, now, cleanNote, id);
+  ensureNotification(req.user_id, 'payment_ok', 'Платёж получен', 'Администратор подтвердил получение оплаты. Ожидается проверка и активация Premium.');
+  audit(actorId, 'payment_request.payment_received', 'payment_request', id, { userId: req.user_id, email: req.email_snapshot, amountCents: req.amount_cents, currency: req.currency, note: cleanNote }, ip);
+  return { ok: true, status: 'payment_received' };
+}
+export function verifyPaymentRequest(id, { note = '', actorId = null, ip = null } = {}) {
+  const req = getPaymentRequest(id);
+  if (!req) return { error: 'REQUEST_NOT_FOUND' };
+  const status = normalizeRequestStatus(req.status);
+  if (status !== 'payment_received') return { error: status === 'premium_activated' || status === 'rejected' ? 'ALREADY_REVIEWED' : 'INVALID_PAYMENT_STATUS' };
+  const now = nowIso(); const cleanNote = String(note || '').trim().slice(0, 500) || null;
+  db.prepare("UPDATE payment_requests SET status = 'verified', verified_at = ?, reviewed_by = ?, reviewed_at = ?, review_note = COALESCE(?, review_note) WHERE id = ?").run(now, actorId, now, cleanNote, id);
+  ensureNotification(req.user_id, 'payment_ok', 'Оплата проверена', 'Оплата проверена. Ожидается активация Premium администратором.');
+  audit(actorId, 'payment_request.verified', 'payment_request', id, { userId: req.user_id, email: req.email_snapshot, amountCents: req.amount_cents, currency: req.currency, note: cleanNote }, ip);
+  return { ok: true, status: 'verified' };
+}
+export function activateManualPayment(id, { days = 30, expiresAt = null, note = '', actorId = null, ip = null } = {}) {
+  const req = getPaymentRequest(id);
+  if (!req) return { error: 'REQUEST_NOT_FOUND' };
+  const status = normalizeRequestStatus(req.status);
+  if (status === 'premium_activated') return { error: 'ALREADY_REVIEWED' };
+  if (status !== 'verified') return { error: 'INVALID_PAYMENT_STATUS' };
+  const user = getUserById(req.user_id);
+  if (!user) return { error: 'STUDENT_NOT_FOUND' };
+  if (isOwner(user)) return { error: 'OWNER_ACCOUNT' };
+  const now = new Date(); const nowS = now.toISOString();
+  const requestedDays = expiresAt ? null : grantDays(days ?? req.duration_days ?? PREMIUM_DURATION_DAYS);
+  const cleanNote = String(note || '').trim().slice(0, 300) || `Manual payment #${req.id} (${req.method || 'WhatsApp'})`;
+  const grant = adminGrantPremium(req.user_id, { days: requestedDays || PREMIUM_DURATION_DAYS, expiresAt, plan: 'Premium', note: cleanNote, actorId, ip, notify: false });
   if (grant.error) return grant;
-  const paidAt = req.paid_at || now;
+  const paidAt = req.paid_at || nowS;
   const pay = recordPayment({
-    userId: req.user_id, subscriptionId: null, provider: 'manual', providerOrderId: `request-${req.id}`, providerTransactionId: null,
+    userId: req.user_id, subscriptionId: null, provider: 'manual', providerOrderId: `manual-request-${req.id}`, providerTransactionId: null,
     amountCents: req.amount_cents, feeCents: null, currency: req.currency, status: 'succeeded', type: 'manual',
-    description: `Payment request #${req.id} approved (${req.method || 'manual'})`, paymentMethod: req.method || 'manual', paidAt, rawJson: JSON.stringify({ requestId: req.id, grantId: grant.grant.id }),
+    description: `Manual payment #${req.id} via ${req.method || 'WhatsApp'} (${grant.renewal ? 'renewal' : 'activation'})`, paymentMethod: req.method || 'manual',
+    paidAt, rawJson: JSON.stringify({ requestId: req.id, grantId: grant.grant.id, email: user.email, paidAt, activatedAt: nowS, expiresAt: grant.expiresAt, renewal: grant.renewal }),
   });
-  db.prepare("UPDATE payment_requests SET status = 'approved', reviewed_by = ?, reviewed_at = ?, review_note = ?, payment_id = ?, subscription_id = NULL WHERE id = ?").run(actorId, now, cleanNote, pay.payment.id, id);
-  ensureNotification(req.user_id, 'payment_ok', 'Оплата подтверждена', `Оплата подтверждена. Premium открыт до ${String(grant.expiresAt).slice(0, 10)}.`);
-  audit(actorId, 'payment_request.approved', 'payment_request', id, { userId: req.user_id, amountCents: req.amount_cents, paymentId: pay.payment.id, grantId: grant.grant.id, expiresAt: grant.expiresAt }, ip);
-  return { ok: true, status: 'approved', paymentId: pay.payment.id, grantId: grant.grant.id, expiresAt: grant.expiresAt };
+  db.prepare(`UPDATE payment_requests SET status = 'premium_activated', activated_at = ?, verified_at = COALESCE(verified_at, ?), payment_received_at = COALESCE(payment_received_at, ?),
+    duration_days = ?, premium_expires_at = ?, grant_id = ?, payment_id = ?, subscription_id = NULL, email_snapshot = ?, reviewed_by = ?, reviewed_at = ?, review_note = COALESCE(?, review_note) WHERE id = ?`)
+    .run(nowS, nowS, nowS, requestedDays || PREMIUM_DURATION_DAYS, grant.expiresAt, grant.grant.id, pay.payment.id, user.email, actorId, nowS, String(note || '').trim().slice(0, 500) || null, id);
+  ensureNotification(req.user_id, 'payment_ok', grant.renewal ? 'BAO CHINESE PREMIUM продлён' : 'BAO CHINESE PREMIUM активна', grant.renewal ? `Оплата подтверждена. Premium продлён до ${String(grant.expiresAt).slice(0, 10)}; новый период начинается после текущей даты окончания.` : `Оплата подтверждена. Premium открыт до ${String(grant.expiresAt).slice(0, 10)} (30 дней).`);
+  audit(actorId, 'payment_request.premium_activated', 'payment_request', id, { userId: req.user_id, email: user.email, amountCents: req.amount_cents, currency: req.currency, paymentId: pay.payment.id, grantId: grant.grant.id, expiresAt: grant.expiresAt, days: requestedDays, renewal: grant.renewal, previousExpiresAt: grant.renewal ? undefined : null }, ip);
+  return { ok: true, status: 'premium_activated', paymentId: pay.payment.id, grantId: grant.grant.id, expiresAt: grant.expiresAt, renewal: grant.renewal };
+}
+export function rejectPaymentRequest(id, { note = '', actorId = null, ip = null } = {}) {
+  const req = getPaymentRequest(id);
+  if (!req) return { error: 'REQUEST_NOT_FOUND' };
+  const status = normalizeRequestStatus(req.status);
+  if (status === 'premium_activated' || status === 'rejected') return { error: 'ALREADY_REVIEWED' };
+  const now = nowIso(); const cleanNote = String(note || '').trim().slice(0, 500) || null;
+  db.prepare("UPDATE payment_requests SET status = 'rejected', reviewed_by = ?, reviewed_at = ?, review_note = ? WHERE id = ?").run(actorId, now, cleanNote, id);
+  ensureNotification(req.user_id, 'payment_failed', 'Платёж отклонён', cleanNote ? `Заявка на оплату отклонена. Причина: ${cleanNote}` : 'Заявка на оплату отклонена. Проверьте данные и отправьте новую.');
+  audit(actorId, 'payment_request.rejected', 'payment_request', id, { userId: req.user_id, email: req.email_snapshot, amountCents: req.amount_cents, currency: req.currency, note: cleanNote }, ip);
+  return { ok: true, status: 'rejected' };
+}
+// Legacy endpoint compatibility: an admin approval still performs explicit steps; screenshots never activate Premium automatically.
+export function adminReviewPaymentRequest(id, { action = 'approve', days = 30, expiresAt = null, note = '', actorId = null, ip = null } = {}) {
+  if (action === 'reject') return rejectPaymentRequest(id, { note, actorId, ip });
+  if (action !== 'approve') return { error: 'BAD_ACTION' };
+  const req = getPaymentRequest(id);
+  if (!req) return { error: 'REQUEST_NOT_FOUND' };
+  const status = normalizeRequestStatus(req.status);
+  if (status === 'premium_activated') return { error: 'ALREADY_REVIEWED' };
+  if (status === 'rejected') return { error: 'INVALID_PAYMENT_STATUS' };
+  if (status === 'pending') { const r = markPaymentRequestReceived(id, { note, actorId, ip }); if (r.error) return r; }
+  if (status === 'pending' || status === 'payment_received') { const r = verifyPaymentRequest(id, { note, actorId, ip }); if (r.error) return r; }
+  return activateManualPayment(id, { days, expiresAt, note, actorId, ip });
 }
 
 /* ---------- owner: course management ---------- */
@@ -1791,11 +1988,33 @@ export function seedVocabulary() {
   return { seeded: true, words: total };
 }
 
+function applyMigrations() {
+  const has = (name) => Boolean(db.prepare('SELECT 1 AS x FROM schema_migrations WHERE name = ?').get(name));
+  const apply = (name, fn) => {
+    if (has(name)) return;
+    db.exec('BEGIN');
+    try {
+      fn();
+      db.prepare('INSERT INTO schema_migrations (name, applied_at) VALUES (?,?)').run(name, nowIso());
+      db.exec('COMMIT');
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+  };
+  apply('2026-12-manual-premium-v1', () => {
+    // Align HSK 3.0 lessons with the product rule: only HSK 1 lessons 1..15 are free.
+    const lessonsUpdated = db.prepare("UPDATE lessons SET is_premium = CASE WHEN level = 1 AND lesson_no BETWEEN 1 AND 15 THEN 0 ELSE 1 END WHERE curriculum = '3.0' AND is_custom = 0").run().changes || 0;
+    const requestsUpdated = db.prepare("UPDATE payment_requests SET status = 'premium_activated' WHERE status = 'approved'").run().changes || 0;
+    // Existing installations start in paid mode; the owner can still enable free mode explicitly later.
+    setSetting('platform.access', { free_mode: false });
+    audit(null, 'migration.manual_premium_v1', 'settings', 'manual_premium', { lessonsUpdated, requestsUpdated, freeMode: false });
+  });
+}
+
 export function initStore() {
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     if (!db.prepare('SELECT 1 AS x FROM settings WHERE key = ?').get(key)) setSetting(key, DEFAULT_SETTINGS[key]);
   }
   getPlan();
+  applyMigrations();
   if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) {
     const email = OWNER_EMAIL;
     const password = process.env.BAO_ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url');

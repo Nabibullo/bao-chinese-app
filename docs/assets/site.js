@@ -313,7 +313,22 @@
     }
   });
 
-  /* ---------- Premium page: status comes from the protected backend API ---------- */
+  /* ---------- Premium page: manual WhatsApp purchase, status comes from the protected backend API ---------- */
+  function premiumWaUrl(email) {
+    const cfg = CFG.premium || {};
+    const digits = String(cfg.whatsappNumber || '').replace(/\D/g, '');
+    if (!digits) return '';
+    const message = 'Hello! I want to purchase Bao Chinese Premium for ' + (cfg.price || '$6.50') + ' (' + (cfg.durationDays || 30) + ' days). My registered email is: ' + (email || '[EMAIL]') + '.';
+    return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message);
+  }
+  function syncWhatsAppLinks(email) {
+    document.querySelectorAll('[data-wa-premium]').forEach(function (a) {
+      const url = premiumWaUrl(email);
+      if (url) a.href = url;
+    });
+  }
+  syncWhatsAppLinks('');
+
   function renderPremiumStatus() {
     const title = document.getElementById('status-title');
     if (!title) return;
@@ -328,23 +343,26 @@
       if (expiry) expiry.textContent = expiryText || '';
     }
     if (!API_BASE) {
-      show('Ваш план: уточняется на сервере', 'ACCOUNT', '', 'Вход, восстановление пароля и проверка подписки выполняются в личном кабинете Bao Chinese через защищённый API.', 'При сборке сайта укажите публичный адрес backend (BAO_PUBLIC_URL).');
+      show('Subscription Status: FREE', 'FREE', '', 'Бесплатные уроки HSK 1 №1–' + (cfg.freeMaxLesson || 15) + ' открыты. Premium открывает все 540 уроков на 30 дней.', 'Войдите в личный кабинет Bao Chinese, чтобы проверить MY PREMIUM MEMBERSHIP.');
       return;
     }
-    show('Проверяем подписку…', '…', '', 'Запрашиваем статус в защищённом API…', '');
+    show('Проверяем статус…', '…', '', 'Запрашиваем статус в защищённом API…', '');
     fetchMe().then(function (res) {
       const me = res.me;
       if (!me || !me.user) {
-        show('Ваш план: Free', 'FREE', '', 'Войдите в аккаунт Bao Chinese, чтобы проверить Premium. Бесплатные уроки HSK 1 №1–' + (cfg.freeMaxLesson || 15) + ' открыты без входа.', 'Вход и восстановление пароля работают через защищённый API.');
+        show('Subscription Status: FREE', 'FREE', '', 'Войдите в аккаунт Bao Chinese, чтобы проверить Premium. Бесплатные уроки HSK 1 №1–' + (cfg.freeMaxLesson || 15) + ' открыты без входа.', 'Вход и восстановление пароля работают через защищённый API.');
+        syncWhatsAppLinks('');
         return;
       }
-      const sub = me.subscription || {};
-      if (me.freeMode && !me.isAdmin) {
-        show('Ваш план: бесплатный период', 'FREE MODE', 'green', 'Все уровни HSK 1–6 открыты в личном кабинете.', 'Платежи временно отключены владельцем.');
-      } else if (me.premium) {
-        show('Ваш план: Premium', 'PREMIUM', 'green', 'Открыты все уроки HSK 1–6, тренажёры, примеры и озвучка в личном кабинете.', sub.currentPeriodEnd ? 'Подписка активна до ' + formatDate(sub.currentPeriodEnd) + '.' : 'Подписка активна.');
+      syncWhatsAppLinks(me.user.email || '');
+      const m = me.membership || { status: 'FREE', code: 'free' };
+      const status = m.status || 'FREE';
+      if (status === 'PREMIUM ACTIVE') {
+        show('Subscription Status: PREMIUM ACTIVE', status, 'green', 'Открыты все 540 уроков HSK 1–6, тренажёры, примеры и озвучка в личном кабинете.', 'Активна до ' + (m.expirationDate ? formatDate(m.expirationDate) : '—') + ' · Осталось дней: ' + (m.daysRemaining == null ? '—' : m.daysRemaining) + '.');
+      } else if (status === 'PREMIUM EXPIRED') {
+        show('Subscription Status: PREMIUM EXPIRED', status, 'amber', 'Premium истёк. Бесплатные уроки HSK 1 №1–' + (cfg.freeMaxLesson || 15) + ' остаются доступны.', 'Была активна до ' + (m.expirationDate ? formatDate(m.expirationDate) : '—') + '. Нажмите RENEW PREMIUM — $6.50, чтобы продлить доступ.');
       } else {
-        show('Ваш план: Free', 'FREE', '', 'Открыты HSK 1, уроки 1–' + (cfg.freeMaxLesson || 15) + '. Premium открывает все 540 уроков.', 'Войдите в личный кабинет, чтобы оформить или проверить Premium.');
+        show('Subscription Status: FREE', status, '', 'Открыты HSK 1, уроки 1–' + (cfg.freeMaxLesson || 15) + '. Premium открывает все 540 уроков на 30 дней.', me.isAdmin ? 'Доступ администратора: все уроки открыты.' : 'Нажмите GET PREMIUM ACCESS, чтобы оформить Premium через WhatsApp.');
       }
     });
   }
@@ -353,11 +371,7 @@
   document.querySelectorAll('[data-upgrade]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       if (API_BASE) { window.location.href = API_BASE + '/#/premium'; return; }
-      const notice = document.getElementById('payment-notice');
-      if (notice) {
-        notice.classList.remove('hidden');
-        try { notice.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { /* noop */ }
-      }
+      window.location.href = 'premium.html#payment-info';
     });
   });
 
@@ -371,10 +385,10 @@
       pending.hidden = true;
       activeEl.hidden = false;
       const planText = document.getElementById('success-plan-text');
-      const sub = me && me.subscription ? me.subscription : null;
+      const m = me && me.membership ? me.membership : null;
       if (planText) {
-        planText.textContent = sub && sub.currentPeriodEnd
-          ? 'Подписка активна до ' + formatDate(sub.currentPeriodEnd) + '.'
+        planText.textContent = m && m.expirationDate
+          ? 'Premium активен до ' + formatDate(m.expirationDate) + ' · Осталось дней: ' + (m.daysRemaining == null ? '—' : m.daysRemaining) + '.'
           : 'Premium активен на сервере.';
       }
     }
@@ -395,15 +409,15 @@
       showPending('При сборке сайта не указан адрес backend API. Войдите в личный кабинет Bao Chinese, чтобы проверить подписку.');
       return;
     }
-    showPending('Проверяем статус подписки через защищённый API…');
+    showPending('Проверяем статус Premium через защищённый API…');
     fetchMe().then(function (res) {
       const me = res.me;
-      if (me && me.user && (me.premium === true || me.freeMode === true)) { showActive(me); return; }
+      if (me && me.user && me.premium === true) { showActive(me); return; }
       if (me && me.user) {
-        showPending('Оплата пока не подтверждена. Если вы уже оплатили — напишите мне в Telegram или WhatsApp, и я проверю платёж.');
+        showPending('Premium пока не активирован. Скриншот не активирует доступ автоматически: администратор проверяет оплату вручную. Если вы уже оплатили — отправьте подтверждение в WhatsApp.');
         return;
       }
-      showPending('Войдите в личный кабинет, чтобы проверить статус оплаты через защищённый API. Если вы уже оплатили — напишите мне в Telegram или WhatsApp.');
+      showPending('Войдите в личный кабинет, чтобы проверить статус оплаты. Если вы уже оплатили — отправьте подтверждение администратору в WhatsApp.');
     });
   }
   initSuccessPage();

@@ -15,9 +15,8 @@ export const SITE = {
   // Direct contact with the owner (homepage block + footer of every page).
   contacts: {
     telegramUser: 'nabibullo_china',
-    // WhatsApp number in international format, digits only (example: '992901234567').
-    // Leave empty to hide the WhatsApp button until the number is known.
-    whatsapp: '',
+    // WhatsApp number in international format, digits only. Override with WHATSAPP_NUMBER at build time.
+    whatsapp: String(process.env.WHATSAPP_NUMBER || '992908802800').replace(/\D/g, ''),
     whatsappMessage: 'Здравствуйте! Пишу с сайта BAO CHINESE.',
   },
 
@@ -26,8 +25,8 @@ export const SITE = {
     price: '$6.50',
     priceAmount: 6.5,
     currency: 'USD',
-    // Subscription duration in days. null = no time limit yet (configurable).
-    durationDays: null,
+    // Premium membership duration in days.
+    durationDays: Number(process.env.BAO_PREMIUM_DAYS) || 30,
     // HSK 1 lessons 1..freeMaxLesson are free for everyone.
     freeMaxLesson: 15,
   },
