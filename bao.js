@@ -284,26 +284,106 @@ function refreshVoiceControls() {
     ? L(`Дастрас: ${voices.length} овози чинӣ дар ин дастгоҳ.`, `Доступно китайских голосов на устройстве: ${voices.length}.`)
     : L('Овози чинӣ дар дастгоҳ ё браузер ёфт нашуд. Насби овози Chinese / Mandarin-ро дар танзимоти дастгоҳ санҷед.', 'Китайские голоса не найдены. Установите голос Chinese / Mandarin в настройках устройства.');
 }
-function speak(text, rate = null) {
-  if (!text) return;
-  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-    toast(L('Овоз дар ин браузер дастрас нест.', 'Озвучивание недоступно в этом браузере.')); return false;
+let baoAudio = null;
+let baoVoiceBusy = false;
+let baoVoiceNoticeShown = false;
+let baoVoiceLastTap = 0;
+
+function voiceNotice(message) {
+  if (baoVoiceNoticeShown) return;
+  baoVoiceNoticeShown = true;
+  toast(message);
+}
+function stopVoicePlayback() {
+  if (baoAudio) {
+    baoAudio.pause();
+    baoAudio.currentTime = 0;
+    baoAudio = null;
   }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  baoVoiceBusy = false;
+  document.querySelectorAll('.speak-btn').forEach((button) => { button.disabled = false; button.classList.remove('is-speaking'); });
+}
+function waitForChineseVoices(timeout = 1200) {
+  const current = chineseVoices();
+  if (current.length || !('speechSynthesis' in window)) return Promise.resolve(current);
+  return new Promise((resolve) => {
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      window.speechSynthesis.removeEventListener?.('voiceschanged', changed);
+      resolve(chineseVoices());
+    };
+    const changed = () => { if (chineseVoices().length) done(); };
+    const timer = setTimeout(done, timeout);
+    window.speechSynthesis.addEventListener?.('voiceschanged', changed);
+    // Some WebViews populate voices only after another getVoices() call.
+    window.speechSynthesis.getVoices();
+  });
+}
+async function playVoice(text, audioUrl = '', button = null, rate = null) {
+  if (!text && !audioUrl) return false;
+  const now = Date.now();
+  if (baoVoiceBusy || now - baoVoiceLastTap < 350) return false;
+  baoVoiceLastTap = now;
+  baoVoiceBusy = true;
+  if (button) { button.disabled = true; button.classList.add('is-speaking'); }
   try {
+    if (audioUrl) {
+      try {
+        const audio = new Audio(audioUrl);
+        audio.preload = 'auto';
+        baoAudio = audio;
+        await new Promise((resolve, reject) => {
+          audio.addEventListener('ended', resolve, { once: true });
+          audio.addEventListener('error', () => reject(new Error('AUDIO_LOAD_FAILED')), { once: true });
+          const result = audio.play();
+          if (result && typeof result.catch === 'function') result.catch(reject);
+        });
+        return true;
+      } catch {
+        if (baoAudio) { baoAudio.pause(); baoAudio = null; }
+        // If a supplied recording fails, try the device's Mandarin speech engine.
+      }
+    }
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      voiceNotice(L(
+        'Дар Instagram овоз дастрас нест. Менюи ⋮-ро кушоед ва «Open in browser» ё «Открыть в Chrome»-ро интихоб кунед.',
+        'В Instagram озвучивание недоступно. Нажмите ⋮ и выберите «Открыть в браузере» или «Открыть в Chrome».'
+      ));
+      return false;
+    }
+    const voices = await waitForChineseVoices();
     const settings = getVoiceSettings();
-    const voices = chineseVoices();
     const voice = bestChineseVoice(voices);
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = voice?.lang || 'zh-CN';
-    u.rate = Math.min(1.2, Math.max(0.6, Number(rate) || settings.rate));
-    u.pitch = settings.pitch;
-    if (voice) u.voice = voice;
-    window.speechSynthesis.speak(u);
+    await new Promise((resolve, reject) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = voice?.lang || 'zh-CN';
+      u.rate = Math.min(1.2, Math.max(0.6, Number(rate) || settings.rate));
+      u.pitch = settings.pitch;
+      if (voice) u.voice = voice;
+      u.onend = resolve;
+      u.onerror = (event) => reject(new Error(event?.error || 'SPEECH_FAILED'));
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    });
     return true;
   } catch {
-    toast(L('Овоз пахш нашуд.', 'Не удалось воспроизвести звук.')); return false;
+    voiceNotice(L(
+      'Овоз пахш нашуд. Саҳифаро дар Chrome ё Safari кушоед ва бори дигар санҷед.',
+      'Не удалось воспроизвести звук. Откройте сайт в Chrome или Safari и попробуйте ещё раз.'
+    ));
+    return false;
+  } finally {
+    baoAudio = null;
+    baoVoiceBusy = false;
+    if (button) { button.disabled = false; button.classList.remove('is-speaking'); }
   }
+}
+function speak(text, rate = null) {
+  return playVoice(text, '', null, rate);
 }
 function statusLabel(status) {
   const m = {
@@ -796,7 +876,7 @@ function vocabHTML() {
         <div><div class="word-hanzi">${esc(w.hanzi)}</div><div class="word-pinyin">${esc(w.pinyin)}${w.pinyinNumbered ? ` <span class="muted" style="font-weight:600">· ${esc(w.pinyinNumbered)}</span>` : ''}</div></div>
         <div class="row top" style="gap:6px">
           <div class="word-meta"><span class="badge red">HSK ${w.level}</span>${w.pos ? `<span class="badge">${esc(w.pos)}</span>` : ''}${w.category ? `<span class="badge">${esc(String(w.category).replace(/\|/g, ', '))}</span>` : ''}${w.verified ? `<span class="badge green">✓ ${L('тасдиқшуда', 'проверено')}</span>` : `<span class="badge amber" title="${L('Тарҷумаи мошинӣ, аз ҷониби муаллим санҷида нашудааст', 'Машинный перевод, не проверен преподавателем')}">${L('мошинӣ', 'машинный')}</span>`}</div>
-          <button class="speak-btn sm" data-action="speak" data-text="${esc(w.hanzi)}" aria-label="${L('Гӯш кардан', 'Прослушать')}">🔊</button>
+          <button class="speak-btn sm" data-action="speak" data-text="${esc(w.hanzi)}" data-audio-url="${esc(w.audioUrl || '')}" aria-label="${L('Гӯш кардан', 'Прослушать')}">🔊</button>
         </div>
       </div>
       <div class="word-tr">
@@ -2248,8 +2328,8 @@ async function onClick(e) {
     if (action === 'resume-lesson' || action === 'open-lesson') { navigate('#/lesson/' + el.dataset.id); return; }
     if (action === 'go-learn') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
     if (action === 'voice-test') { speak('你好！欢迎来到 Bao Chinese。我们一起学习中文吧。'); return; }
-    if (action === 'voice-stop') { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); return; }
-    if (action === 'speak') { speak(el.dataset.text); return; }
+    if (action === 'voice-stop') { stopVoicePlayback(); return; }
+    if (action === 'speak') { playVoice(el.dataset.text || '', el.dataset.audioUrl || '', el); return; }
     if (action === 'select-option') { handleOptionSelect(el); return; }
     if (action === 'check-answer') { handleCheckAnswer(); return; }
     if (action === 'next-exercise') { await handleNextExercise(); return; }
