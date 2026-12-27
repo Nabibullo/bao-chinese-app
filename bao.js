@@ -237,17 +237,73 @@ async function api(path, { method = 'GET', body } = {}) {
   if (!res.ok) { const e = new Error(data.error || `HTTP_${res.status}`); e.status = res.status; e.code = data.error; e.data = data; throw e; }
   return data;
 }
-function speak(text, rate = 0.82) {
-  if (!text) return;
-  if (!('speechSynthesis' in window)) { toast(L('Овоз дар ин браузер дастрас нест.', 'Озвучивание недоступно в этом браузере.')); return; }
+const VOICE_SETTINGS_KEY = 'bao_voice_settings';
+function getVoiceSettings() {
   try {
+    const saved = JSON.parse(localStorage.getItem(VOICE_SETTINGS_KEY) || '{}');
+    return {
+      voiceId: typeof saved.voiceId === 'string' ? saved.voiceId : '',
+      rate: Math.min(1.2, Math.max(0.6, Number(saved.rate) || 0.82)),
+      pitch: Math.min(1.4, Math.max(0.7, Number(saved.pitch) || 1)),
+    };
+  } catch { return { voiceId: '', rate: 0.82, pitch: 1 }; }
+}
+function saveVoiceSettings(patch) {
+  const next = { ...getVoiceSettings(), ...patch };
+  localStorage.setItem(VOICE_SETTINGS_KEY, JSON.stringify(next));
+  return next;
+}
+function voiceKey(voice) { return [voice.voiceURI || '', voice.lang || '', voice.name || ''].join('|'); }
+function chineseVoices() {
+  if (!('speechSynthesis' in window)) return [];
+  return window.speechSynthesis.getVoices().filter((voice) => /^zh([_-]|$)/i.test(voice.lang || '') || /Chinese|中文|普通话|Mandarin/i.test(voice.name || ''));
+}
+function bestChineseVoice(voices) {
+  const settings = getVoiceSettings();
+  const selected = voices.find((voice) => voiceKey(voice) === settings.voiceId);
+  if (selected) return selected;
+  return [...voices].sort((a, b) => {
+    const score = (v) => (/^zh-CN$/i.test(v.lang) ? 8 : /^zh-Hans/i.test(v.lang) ? 6 : /^zh/i.test(v.lang) ? 3 : 0)
+      + (/Mandarin|普通话|Chinese/i.test(v.name) ? 2 : 0) + (v.default ? 1 : 0);
+    return score(b) - score(a);
+  })[0] || null;
+}
+function refreshVoiceControls() {
+  const select = document.getElementById('bao-voice-select');
+  const note = document.getElementById('bao-voice-note');
+  if (!select) return;
+  const saved = getVoiceSettings();
+  const voices = chineseVoices();
+  select.innerHTML = '<option value="">自动 · лучший доступный Mandarin</option>' + voices.map((voice) => {
+    const key = voiceKey(voice);
+    const label = `${voice.name} (${voice.lang})${voice.localService ? ' · offline' : ''}`;
+    return `<option value="${esc(key)}">${esc(label)}</option>`;
+  }).join('');
+  select.value = voices.some((voice) => voiceKey(voice) === saved.voiceId) ? saved.voiceId : '';
+  if (note) note.textContent = voices.length
+    ? L(`Дастрас: ${voices.length} овози чинӣ дар ин дастгоҳ.`, `Доступно китайских голосов на устройстве: ${voices.length}.`)
+    : L('Овози чинӣ дар дастгоҳ ё браузер ёфт нашуд. Насби овози Chinese / Mandarin-ро дар танзимоти дастгоҳ санҷед.', 'Китайские голоса не найдены. Установите голос Chinese / Mandarin в настройках устройства.');
+}
+function speak(text, rate = null) {
+  if (!text) return;
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    toast(L('Овоз дар ин браузер дастрас нест.', 'Озвучивание недоступно в этом браузере.')); return false;
+  }
+  try {
+    const settings = getVoiceSettings();
+    const voices = chineseVoices();
+    const voice = bestChineseVoice(voices);
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; u.rate = rate; u.pitch = 1;
-    const voices = window.speechSynthesis.getVoices();
-    const zh = voices.find((v) => /^zh(-|_)?(CN|Hans)?/i.test(v.lang) || /Chinese|中文|普通话/i.test(v.name));
-    if (zh) u.voice = zh;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice?.lang || 'zh-CN';
+    u.rate = Math.min(1.2, Math.max(0.6, Number(rate) || settings.rate));
+    u.pitch = settings.pitch;
+    if (voice) u.voice = voice;
     window.speechSynthesis.speak(u);
-  } catch { toast(L('Овоз пахш нашуд.', 'Не удалось воспроизвести звук.')); }
+    return true;
+  } catch {
+    toast(L('Овоз пахш нашуд.', 'Не удалось воспроизвести звук.')); return false;
+  }
 }
 function statusLabel(status) {
   const m = {
@@ -486,6 +542,7 @@ async function render(opts = {}) {
     html = `<div class="page-head"><div><div class="eyebrow">BAO CHINESE</div><h1>${L('Хатогӣ', 'Ошибка')}</h1></div></div>${errorHTML(errMsg(error))}`;
   }
   app.innerHTML = shell(html, routeName());
+  if (r.name === 'profile') refreshVoiceControls();
   if (opts.keepScroll) window.scrollTo(0, window.scrollY); else window.scrollTo(0, 0);
 }
 
@@ -1011,6 +1068,15 @@ async function screenProfile() {
             <div class="field"><label for="profile-lang">${L('Забони интерфейс', 'Язык интерфейса')}</label><select class="input" id="profile-lang" name="preferredLang"><option value="tg" ${u.preferredLang === 'tg' ? 'selected' : ''}>Тоҷикӣ</option><option value="ru" ${u.preferredLang === 'ru' ? 'selected' : ''}>Русский</option></select></div>
             <div><button class="btn btn-dark" type="submit">${L('Нигоҳ доштан', 'Сохранить')}</button></div>
           </form>
+        </div>
+        <div class="card voice-settings-card">
+          <div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
+          <p class="small soft mb-2">${L('Овози мувофиқро аз овозҳои дар телефон ё браузери шумо мавҷудбуда интихоб кунед.', 'Выберите подходящий голос из тех, которые доступны на вашем телефоне или в браузере.')}</p>
+          <div class="field"><label for="bao-voice-select">${L('Овози чинӣ', 'Китайский голос')}</label><select class="input" id="bao-voice-select" data-change="bao-voice-select"><option value="">Автоматӣ</option></select></div>
+          <div class="field mt-2"><label for="bao-voice-rate">${L('Суръати талаффуз', 'Скорость произношения')} <b id="bao-voice-rate-value">${getVoiceSettings().rate.toFixed(2)}×</b></label><input class="voice-rate" id="bao-voice-rate" data-change="bao-voice-rate" type="range" min="0.6" max="1.2" step="0.05" value="${getVoiceSettings().rate}"><div class="row between tiny muted"><span>0.6× · ${L('Оҳиста', 'Медленно')}</span><span>1.2× · ${L('Тез', 'Быстро')}</span></div></div>
+          <div class="row wrap mt-3"><button class="btn btn-primary" type="button" data-action="voice-test">▶ ${L('Санҷидани овоз', 'Проверить голос')}</button><button class="btn btn-ghost" type="button" data-action="voice-stop">■ ${L('Қатъ кардан', 'Остановить')}</button></div>
+          <p class="tiny muted mt-2" id="bao-voice-note">${L('Рӯйхати овозҳо бор карда мешавад…', 'Загружаем доступные голоса…')}</p>
+          <p class="tiny muted">${L('Эзоҳ: рӯйхати овозҳо аз дастгоҳ ва браузер вобаста аст. Ин танзимот барои ин дастгоҳ нигоҳ дошта мешавад.', 'Важно: набор голосов зависит от устройства и браузера. Настройки сохраняются на этом устройстве.')}</p>
         </div>
         <div class="card"><div class="card-title"><h3>${L('Иваз кардани рамз', 'Смена пароля')}</h3></div>
           <form id="password-form" class="stack">
@@ -2181,6 +2247,8 @@ async function onClick(e) {
     if (action === 'start-level') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
     if (action === 'resume-lesson' || action === 'open-lesson') { navigate('#/lesson/' + el.dataset.id); return; }
     if (action === 'go-learn') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
+    if (action === 'voice-test') { speak('你好！欢迎来到 Bao Chinese。我们一起学习中文吧。'); return; }
+    if (action === 'voice-stop') { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); return; }
     if (action === 'speak') { speak(el.dataset.text); return; }
     if (action === 'select-option') { handleOptionSelect(el); return; }
     if (action === 'check-answer') { handleCheckAnswer(); return; }
@@ -2208,7 +2276,9 @@ async function onChange(e) {
     return;
   }
   try {
-    if (ch === 'admin-free-mode') { try { await api('/api/admin/settings/free-mode', { method: 'PUT', body: { enabled: el.checked } }); toast(el.checked ? L('Давраи ройгон фаъол шуд.', 'Свободный режим включён.') : L('Давраи ройгон хомӯш шуд.', 'Свободный режим выключен.'), 'success'); await refreshMeQuiet(); await render({ keepScroll: true }); } catch (error) { el.checked = !el.checked; throw error; } }
+    if (ch === 'bao-voice-select') { saveVoiceSettings({ voiceId: el.value }); toast(L('Овоз нигоҳ дошта шуд.', 'Голос сохранён.'), 'success'); }
+    else if (ch === 'bao-voice-rate') { saveVoiceSettings({ rate: Number(el.value) }); const label = document.getElementById('bao-voice-rate-value'); if (label) label.textContent = Number(el.value).toFixed(2) + '×'; }
+    else if (ch === 'admin-free-mode') { try { await api('/api/admin/settings/free-mode', { method: 'PUT', body: { enabled: el.checked } }); toast(el.checked ? L('Давраи ройгон фаъол шуд.', 'Свободный режим включён.') : L('Давраи ройгон выключен.', 'Свободный режим выключен.'), 'success'); await refreshMeQuiet(); await render({ keepScroll: true }); } catch (error) { el.checked = !el.checked; throw error; } }
     else if (ch === 'checkout-method') { state.checkoutMethod = el.value; updateCheckoutButton(); }
     else if (ch === 'checkout-consent') { state.checkoutConsent = el.checked; updateCheckoutButton(); }
     else if (ch === 'payment-filter') { state.paymentFilter = el.value; await render(); }
@@ -2446,6 +2516,10 @@ function bindGlobal() {
 /* ---------- init ---------- */
 async function init() {
   bindGlobal();
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoiceControls);
+  }
   preloadMascots();
   try { state.me = await api('/api/me'); } catch { state.me = null; }
   let afterCheckout = false;
