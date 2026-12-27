@@ -725,3 +725,10 @@ form.panel-grid { background: #fffaf3; border: 1px dashed var(--line-strong); bo
 .ceo-contact-card p { max-width: 760px; margin-bottom: 12px; line-height: 1.6; }
 .ceo-contact-actions { gap: 8px; }
 @media (max-width: 560px) { .ceo-contact-actions .btn { flex: 1 1 100%; justify-content: center; } }
+
+
+/* ---------- BAO Voice settings ---------- */
+.voice-settings-card .voice-rate { width: 100%; accent-color: var(--brand, #6C151E); cursor: pointer; }
+.voice-settings-card .field { min-width: 0; }
+.voice-settings-card .card-title { align-items: center; gap: 10px; flex-wrap: wrap; }
+.voice-settings-card #bao-voice-note { line-height: 1.55; }
