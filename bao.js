@@ -689,6 +689,14 @@ async function screenHome() {
     <div class="level-grid">${levelCards}</div>
     ${achievementsHTML(stats, all)}
     ${upsell}
+    <div class="notice mt-3" style="background:linear-gradient(135deg,#fff8f1,#f5e8d8);border:1px solid #e7cdb8;color:#442a25">
+      <span style="font-size:24px">📱</span>
+      <div class="grow">
+        <b>${L('BAO CHINESE барои Android', 'BAO CHINESE для Android')}</b>
+        <p class="small" style="margin:4px 0 10px">${L('Барномаи Android-ро зеркашӣ кунед ва омӯзиши забони чиниро идома диҳед.', 'Скачайте Android-приложение и продолжайте изучать китайский язык.')}</p>
+        <a class="btn btn-primary btn-sm" href="https://github.com/Nabibullo/bao-chinese-app/releases/tag/v1.0" target="_blank" rel="noopener noreferrer">${L('Зеркашии APK', 'Скачать APK')} ↓</a>
+      </div>
+    </div>
     ${ceoContactHTML(me.manualPayment, me.user?.email)}`;
 }
 
