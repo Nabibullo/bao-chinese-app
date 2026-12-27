@@ -256,7 +256,7 @@ function saveVoiceSettings(patch) {
 function voiceKey(voice) { return [voice.voiceURI || '', voice.lang || '', voice.name || ''].join('|'); }
 function chineseVoices() {
   if (!('speechSynthesis' in window)) return [];
-  return window.speechSynthesis.getVoices().filter((voice) => /^zh([_-]|$)/i.test(voice.lang || '') || /Chinese|中文|普通话|Mandarin/i.test(voice.name || ''));
+  return window.speechSynthesis.getVoices().filter((voice) => /^zh-(CN|SG|Hans)(-|$)/i.test(voice.lang || '') || /Mandarin|普通话/i.test(voice.name || ''));
 }
 function bestChineseVoice(voices) {
   const settings = getVoiceSettings();
