@@ -85,11 +85,11 @@ function crossFadeMascot(frame, name) {
   if (next.complete && next.naturalWidth) ready(); else next.addEventListener('load', ready, { once: true });
 }
 const MASCOT_VIDEO = {
-  welcome: '/assets/mascot/video/bao-welcome.mp4',
-  happy: '/assets/mascot/video/bao-happy.mp4',
-  celebrate: '/assets/mascot/video/bao-celebrate.mp4',
-  reading: '/assets/mascot/video/bao-idle.mp4',
-  encourage: '/assets/mascot/video/bao-encourage.mp4',
+  welcome: '/assets/mascot/bao-welcome.mp4',
+  happy: '/assets/mascot/bao-happy.mp4',
+  celebrate: '/assets/mascot/bao-celebrate.mp4',
+  reading: '/assets/mascot/bao-idle.mp4',
+  encourage: '/assets/mascot/bao-encourage.mp4',
 };
 /* Videos are optional enhancements: WebP remains the reliable fallback. */
 function syncMascotVideo(frame, name) {
