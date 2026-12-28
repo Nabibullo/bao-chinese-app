@@ -528,14 +528,36 @@ function authHTML() {
   </div>`;
 }
 let googleAuthConfigPromise = null;
+let googleIdentityScriptPromise = null;
+function loadGoogleIdentityServices() {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  if (googleIdentityScriptPromise) return googleIdentityScriptPromise;
+  googleIdentityScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => window.google?.accounts?.id
+      ? resolve()
+      : reject(new Error('Google Identity Services loaded without accounts.id'));
+    script.onerror = () => reject(new Error('Google Identity Services could not be loaded'));
+    document.head.appendChild(script);
+    window.setTimeout(() => {
+      if (!window.google?.accounts?.id) reject(new Error('Google Identity Services load timed out'));
+    }, 15000);
+  }).catch((error) => {
+    googleIdentityScriptPromise = null;
+    throw error;
+  });
+  return googleIdentityScriptPromise;
+}
 async function setupGoogleSignIn() {
   const mount = document.getElementById('google-signin-button');
   if (!mount || state.reset || state.twoFactor) return;
-  if (!window.google?.accounts?.id) {
-    mount.textContent = L('Google sign-in дастрас нест. Баъдтар кӯшиш кунед.', 'Google-вход пока недоступен. Попробуйте позже.');
-    return;
-  }
+  mount.textContent = L('Google боргирӣ шуда истодааст…', 'Загружаем Google…');
   try {
+    await loadGoogleIdentityServices();
+    if (!document.getElementById('google-signin-button')) return;
     googleAuthConfigPromise ||= api('/api/auth/google/config');
     const config = await googleAuthConfigPromise;
     if (!config.enabled || !config.clientId) { mount.closest('.google-auth-wrap')?.remove(); return; }
