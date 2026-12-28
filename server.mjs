@@ -183,6 +183,7 @@ route('POST', '/api/auth/google', async (ctx) => {
         password: crypto.randomBytes(48).toString('base64url'),
         name: String(claims.name || email.split('@')[0]).trim().slice(0, 60),
         preferredLang: ctx.body?.preferredLang,
+        onboardingCompleted: false,
       });
       row = getUserById(created.id);
       audit(row.id, 'auth.google_register', 'user', row.id, null, ctx.ip);
@@ -312,6 +313,7 @@ route('PATCH', '/api/me', async (ctx) => {
   const result = updateUser(ctx.user.id, ctx.body || {});
   if (result?.error === 'BAD_CURRENT_PASSWORD') throw new HttpError(400, 'BAD_CURRENT_PASSWORD');
   if (result?.error === 'WEAK_PASSWORD') throw new HttpError(400, 'WEAK_PASSWORD');
+  if (result?.error === 'INVALID_NAME') throw new HttpError(400, 'INVALID_NAME');
   audit(ctx.user.id, 'profile.updated', 'user', ctx.user.id, null, ctx.ip);
   return mePayload(getUserById(ctx.user.id));
 }, { auth: true });
