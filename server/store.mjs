@@ -62,6 +62,13 @@ CREATE TABLE IF NOT EXISTS users (
   preferred_lang TEXT NOT NULL DEFAULT 'tg',
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS google_accounts (
+  google_sub TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_google_accounts_user ON google_accounts(user_id);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
