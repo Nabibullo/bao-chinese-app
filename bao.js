@@ -48,7 +48,7 @@ function preloadMascots() {
 /* Each frame has two stacked image layers for a smooth cross-fade. Static assets have no eyelid layer, so blinking is not added. */
 function mascotImg(name, cls = '', key = '') {
   const st = MASCOT[name] ? name : 'welcome';
-  return `<div class="mascot-frame mascot-float ${cls}"${key ? ` data-mascot-key="${key}"` : ''} data-mascot-state="${st}"><div class="mascot-inner"><img class="bao-mascot is-active" src="${MASCOT[st]}" alt="BAO" draggable="false" decoding="async"><img class="bao-mascot" alt="" aria-hidden="true" draggable="false" decoding="async"></div></div>`;
+  return `<div class="mascot-frame mascot-float ${cls}"${key ? ` data-mascot-key="${key}"` : ''} data-mascot-state="${st}"><div class="mascot-inner"><img class="bao-mascot is-active" src="${MASCOT[st]}" alt="BAO" draggable="false" decoding="async"><img class="bao-mascot" alt="" aria-hidden="true" draggable="false" decoding="async"><video class="bao-mascot-video" muted playsinline loop preload="none" aria-hidden="true" poster="${MASCOT[st]}"></video></div></div>`;
 }
 function mascotReactionOf(el) { return Object.keys(MASCOT_REACTIONS).find((c) => el.classList.contains(c)) || ''; }
 function playMascotReaction(frame, reaction) {
@@ -84,12 +84,47 @@ function crossFadeMascot(frame, name) {
   next.alt = 'BAO';
   if (next.complete && next.naturalWidth) ready(); else next.addEventListener('load', ready, { once: true });
 }
+const MASCOT_VIDEO = {
+  welcome: '/assets/mascot/video/bao-welcome.mp4',
+  happy: '/assets/mascot/video/bao-happy.mp4',
+  celebrate: '/assets/mascot/video/bao-celebrate.mp4',
+  idle: '/assets/mascot/video/bao-idle.mp4',
+  encourage: '/assets/mascot/video/bao-encourage.mp4',
+};
+/* Videos are optional enhancements: WebP remains the reliable fallback. */
+function syncMascotVideo(frame, name) {
+  const video = frame.querySelector('.bao-mascot-video');
+  if (!video) return;
+  const src = MASCOT_VIDEO[name];
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!src || reduceMotion) {
+    video.pause();
+    video.classList.remove('is-playing');
+    return;
+  }
+  if (video.dataset.src !== src) {
+    video.pause();
+    video.classList.remove('is-playing');
+    video.dataset.src = src;
+    video.poster = MASCOT[name] || MASCOT.welcome;
+    video.src = src;
+    video.load();
+  }
+  const play = () => {
+    const result = video.play();
+    if (result && result.then) result.then(() => video.classList.add('is-playing')).catch(() => video.classList.remove('is-playing'));
+  };
+  if (video.readyState >= 2) play();
+  else video.addEventListener('canplay', play, { once: true });
+  video.addEventListener('error', () => video.classList.remove('is-playing'), { once: true });
+}
 function syncMascotFrame(frame, state, reaction, initial = false) {
   const inner = frame.querySelector('.mascot-inner'); if (!inner) return;
   const st = MASCOT[state] ? state : 'welcome';
   const prev = frame.dataset.mascotState || '';
   frame.dataset.mascotState = st;
   if (prev && prev !== st) crossFadeMascot(frame, st);
+  syncMascotVideo(frame, st);
   if (reaction) {
     if (initial || prev !== st || inner.dataset.mascotReaction !== reaction) playMascotReaction(frame, reaction);
     inner.dataset.mascotReaction = reaction;
