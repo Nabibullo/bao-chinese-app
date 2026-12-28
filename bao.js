@@ -474,7 +474,8 @@ function authHTML() {
   const subtitle = reset ? meta.sub : state.twoFactor ? L('Рамзи 6-рақама аз барномаи аутентификатсия ё рамзи эҳтиётиро ворид кунед.', 'Введите 6-значный код из приложения-аутентификатора или резервный код.') : isLogin ? L('Ба ҳисоби худ дароед ва омӯзишро идома диҳед.', 'Войдите в аккаунт и продолжите обучение.') : L('Бақайдгирӣ ройгон аст: ҳама зинаҳои HSK 1–6 ҳоло кушодаанд.', 'Регистрация бесплатна: все уровни HSK 1–6 сейчас открыты.');
   const authBody = reset
     ? resetBodyHTML()
-    : `${state.twoFactor ? `<form id="twofa-form" class="stack" novalidate>
+    : `${!state.twoFactor ? '<div class="google-auth-wrap"><div id="google-signin-button"></div></div>' : ''}
+        ${state.twoFactor ? `<form id="twofa-form" class="stack" novalidate>
           <div class="field"><label for="twofa-code">${L('Рамзи 2FA', 'Код 2FA')}</label><input class="input" id="twofa-code" name="code" type="text" inputmode="text" autocomplete="one-time-code" maxlength="12" placeholder="123456" required></div>
           <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Санҷем…', 'Проверяем…') : L('Тасдиқ кардан', 'Подтвердить')}</button>
           <button class="btn btn-ghost btn-block" type="button" data-action="twofa-cancel">${L('Бекор кардан', 'Отмена')}</button>
@@ -526,8 +527,52 @@ function authHTML() {
     </section>
   </div>`;
 }
+let googleAuthConfigPromise = null;
+async function setupGoogleSignIn() {
+  const mount = document.getElementById('google-signin-button');
+  if (!mount || state.reset || state.twoFactor) return;
+  if (!window.google?.accounts?.id) {
+    mount.textContent = L('Google sign-in дастрас нест. Баъдтар кӯшиш кунед.', 'Google-вход пока недоступен. Попробуйте позже.');
+    return;
+  }
+  try {
+    googleAuthConfigPromise ||= api('/api/auth/google/config');
+    const config = await googleAuthConfigPromise;
+    if (!config.enabled || !config.clientId) { mount.closest('.google-auth-wrap')?.remove(); return; }
+    if (!document.getElementById('google-signin-button')) return;
+    window.google.accounts.id.initialize({
+      client_id: config.clientId,
+      callback: async (response) => {
+        if (!response?.credential || state.authBusy) return;
+        state.authBusy = true; state.authError = '';
+        const target = document.getElementById('google-signin-button');
+        if (target) target.textContent = L('Санҷиши Google…', 'Проверяем Google…');
+        try {
+          const data = await api('/api/auth/google', { method: 'POST', body: { credential: response.credential, preferredLang: state.lang } });
+          if (data?.twoFactorRequired) {
+            state.twoFactor = { token: data.challengeToken }; state.authBusy = false; renderAuth(); return;
+          }
+          state.me = data; state.authBusy = false; state.authError = ''; state.reset = null; state.loginEmail = '';
+          if (!localStorage.getItem('bao_lang')) { state.lang = data.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
+          toast(L('Воридшавӣ бо Google муваффақ шуд!', 'Вход через Google выполнен!') + ' 🎉', 'success');
+          if (location.hash && location.hash !== '#/' && location.hash !== '#/login') await render(); else navigate('#/home');
+        } catch (error) {
+          state.authBusy = false;
+          state.authError = error.code === 'GOOGLE_LOGIN_NOT_CONFIGURED'
+            ? L('Воридшавӣ бо Google ҳоло танзим нашудааст.', 'Вход через Google ещё не настроен.')
+            : errMsg(error);
+          renderAuth();
+        }
+      },
+    });
+    window.google.accounts.id.renderButton(mount, { theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(320, Math.max(220, mount.parentElement?.clientWidth || 300)), locale: state.lang === 'ru' ? 'ru' : 'tg' });
+  } catch {
+    mount.textContent = L('Google sign-in временно дастрас нест.', 'Вход через Google временно недоступен.');
+  }
+}
 function renderAuth() {
   applyHTML(app, authHTML());
+  setupGoogleSignIn();
   window.scrollTo(0, 0);
 }
 
