@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'student',
   preferred_lang TEXT NOT NULL DEFAULT 'tg',
+  learning_level TEXT NOT NULL DEFAULT 'beginner',
+  onboarding_completed INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS google_accounts (
@@ -351,6 +353,9 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'status
 if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'last_login_at')) {
   db.exec('ALTER TABLE users ADD COLUMN last_login_at TEXT');
 }
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userColumns.includes('learning_level')) db.exec("ALTER TABLE users ADD COLUMN learning_level TEXT NOT NULL DEFAULT 'beginner'");
+if (!userColumns.includes('onboarding_completed')) db.exec('ALTER TABLE users ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 1');
 // Non-destructive migration: custom lessons created by the owner are not rebuilt by auto-generation.
 if (!db.prepare('PRAGMA table_info(lessons)').all().some((c) => c.name === 'is_custom')) {
   db.exec('ALTER TABLE lessons ADD COLUMN is_custom INTEGER NOT NULL DEFAULT 0');
@@ -489,15 +494,15 @@ export function verifyPassword(password, stored) {
 }
 export function publicUser(row) {
   if (!row) return null;
-  return { id: row.id, email: row.email, name: row.name, role: row.role, status: row.status || 'active', preferredLang: row.preferred_lang, createdAt: row.created_at, lastLoginAt: row.last_login_at || null };
+  return { id: row.id, email: row.email, name: row.name, role: row.role, status: row.status || 'active', preferredLang: row.preferred_lang, learningLevel: row.learning_level || 'beginner', onboardingCompleted: row.onboarding_completed !== 0, createdAt: row.created_at, lastLoginAt: row.last_login_at || null };
 }
-export function createUser({ email, password, name, role = 'student', preferredLang = 'tg' }) {
+export function createUser({ email, password, name, role = 'student', preferredLang = 'tg', onboardingCompleted = true, learningLevel = 'beginner' }) {
   const normalized = String(email).trim().toLowerCase();
   const hash = hashPassword(password);
   // Role is decided on the server only. The owner email always gets admin, every other account is a student.
   const safeRole = normalized === OWNER_EMAIL ? 'admin' : 'student';
-  const info = db.prepare('INSERT INTO users (email, password_hash, name, role, preferred_lang, created_at) VALUES (?,?,?,?,?,?)')
-    .run(normalized, hash, String(name).trim().slice(0, 60) || 'Student', safeRole, preferredLang === 'ru' ? 'ru' : 'tg', nowIso());
+  const info = db.prepare('INSERT INTO users (email, password_hash, name, role, preferred_lang, learning_level, onboarding_completed, created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(normalized, hash, String(name).trim().slice(0, 60) || 'Student', safeRole, preferredLang === 'ru' ? 'ru' : 'tg', ['beginner','hsk1','hsk2','hsk3','hsk4','hsk5','hsk6'].includes(learningLevel) ? learningLevel : 'beginner', onboardingCompleted ? 1 : 0, nowIso());
   const id = Number(info.lastInsertRowid);
   db.prepare('INSERT INTO user_stats (user_id, xp, streak, daily_xp, daily_date) VALUES (?,0,0,0,?)').run(id, todayKey());
   return publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
@@ -530,13 +535,16 @@ export function updateUser(userId, fields) {
   if (!user) return null;
   const name = fields.name != null ? String(fields.name).trim().slice(0, 60) || user.name : user.name;
   const preferredLang = fields.preferredLang === 'ru' ? 'ru' : fields.preferredLang === 'tg' ? 'tg' : user.preferred_lang;
+  const learningLevel = ['beginner','hsk1','hsk2','hsk3','hsk4','hsk5','hsk6'].includes(fields.learningLevel) ? fields.learningLevel : (user.learning_level || 'beginner');
+  const onboardingCompleted = fields.completeOnboarding === true ? 1 : (user.onboarding_completed ?? 1);
+  if (fields.completeOnboarding === true && (!String(fields.name ?? user.name).trim() || String(fields.name ?? user.name).trim().length > 60)) return { error: 'INVALID_NAME' };
   let passwordHash = user.password_hash;
   if (fields.newPassword) {
     if (!fields.currentPassword || !verifyPassword(fields.currentPassword, user.password_hash)) return { error: 'BAD_CURRENT_PASSWORD' };
     if (String(fields.newPassword).length < 8) return { error: 'WEAK_PASSWORD' };
     passwordHash = hashPassword(String(fields.newPassword));
   }
-  db.prepare('UPDATE users SET name = ?, preferred_lang = ?, password_hash = ? WHERE id = ?').run(name, preferredLang, passwordHash, userId);
+  db.prepare('UPDATE users SET name = ?, preferred_lang = ?, learning_level = ?, onboarding_completed = ?, password_hash = ? WHERE id = ?').run(name, preferredLang, learningLevel, onboardingCompleted, passwordHash, userId);
   return { user: publicUser(getUserById(userId)) };
 }
 
