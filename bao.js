@@ -727,6 +727,26 @@ async function render(opts = {}) {
 
 /* ---------- home ---------- */
 async function loadCurriculum() { state.curriculum = await api('/api/curriculum'); return state.curriculum; }
+function newLearnerGuideHTML(lessons) {
+  const lessonCards = lessons.map((ls, index) => `
+    <button class="lesson-card" data-action="open-lesson" data-id="${ls.id}" style="text-align:left">
+      <div class="lc-top"><span class="lesson-no">${L('Қадами', 'Шаг')} ${index + 1}</span><span class="badge red">${L('5 дақиқа', '5 минут')}</span></div>
+      <h4>${esc(ls.title?.[state.lang] || ls.title?.ru || `${L('Дарси', 'Урок')} ${ls.lessonNo}`)}</h4>
+      <div class="lesson-words-preview">${(ls.firstWords || []).slice(0, 3).map((w) => `<span><b>${esc(w.hanzi)}</b>${esc(w.pinyin)}</span>`).join('')}</div>
+      <div class="level-foot"><span>HSK ${ls.level} · ${L('Дарси', 'Урок')} ${ls.lessonNo}</span><span>▶</span></div>
+    </button>`).join('');
+  return `
+    <section class="card mt-3" style="padding:20px;border:1px solid #ead7c8;background:linear-gradient(135deg,#fffaf4,#fff)">
+      <div class="row top wrap" style="gap:14px"><div style="font-size:34px">🐼</div><div class="grow">
+        <div class="eyebrow">${L('ОҒОЗИ ОСОН', 'БЫСТРЫЙ СТАРТ')}</div>
+        <h2 style="font-family:var(--display);font-size:22px;margin:4px 0">${L('Биё, се қадами аввалро якҷоя гузарем!', 'Давайте пройдём первые три шага!')}</h2>
+        <p class="soft small">${L('Ҳар дарс тақрибан 5 дақиқа мегирад. Аз қадами 1 сар кунед — пешрафти шумо худкор нигоҳ дошта мешавад.', 'Каждый урок занимает около 5 минут. Начните с шага 1 — прогресс сохранится автоматически.')}</p>
+      </div></div>
+      ${lessonCards ? `<div class="lessons-grid mt-3">${lessonCards}</div>` : `<div class="notice mt-3"><span>📚</span><div>${L('Дарсҳои дастрасро дар барномаи омӯзиш интихоб кунед.', 'Выберите доступные уроки в программе обучения.')}</div></div>`}
+      <div class="row between wrap mt-3" style="gap:12px"><div class="small soft"><b>${L('Луғат куҷост?', 'Где словарь?')}</b> ${L('Дар ин бахш ҳамаи калимаҳо, пиньин ва талаффуз ҳастанд.', 'Здесь собраны слова, пиньинь, переводы и произношение.')}</div>
+        <a class="btn btn-ghost btn-sm" href="#/vocab">${L('Кушодани луғат', 'Открыть словарь')} 🀄</a></div>
+    </section>`;
+}
 async function screenHome() {
   const [cur, me] = await Promise.all([loadCurriculum(), refreshMe()]);
   if (!state.me) throw Object.assign(new Error('UNAUTHENTICATED'), { code: 'UNAUTHENTICATED' });
@@ -784,6 +804,7 @@ async function screenHome() {
         </div>
       </div>
     </section>
+    ${all.some((l) => l.completed) ? '' : newLearnerGuideHTML(all.filter((l) => !l.locked && !l.completed).slice(0, 3))}
     <div class="card-title mt-4 mb-2"><h3 style="font-family:var(--display);font-size:19px">${L('Барномаи омӯзиш', 'Программа обучения')}</h3><span class="pill">HSK 3.0 · 2025</span></div>
     <div class="level-grid">${levelCards}</div>
     ${achievementsHTML(stats, all)}
