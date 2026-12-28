@@ -597,6 +597,37 @@ function renderAuth() {
   setupGoogleSignIn();
   window.scrollTo(0, 0);
 }
+function onboardingHTML() {
+  const user = state.me.user;
+  const level = user.learningLevel || 'beginner';
+  const levels = [
+    ['beginner', L('Навкор ҳастам', 'Я новичок')],
+    ['hsk1', 'HSK 1'], ['hsk2', 'HSK 2'], ['hsk3', 'HSK 3'],
+    ['hsk4', 'HSK 4'], ['hsk5', 'HSK 5'], ['hsk6', 'HSK 6'],
+  ];
+  return `<div class="auth-wrap" style="grid-template-columns:1fr;min-height:100vh">
+    <section class="auth-panel" style="align-items:center">
+      <div class="auth-card" style="max-width:520px">
+        <div class="auth-brand" style="margin-bottom:28px"><div class="brand-mark">宝</div><div><b>BAO CHINESE</b><span>HSK 1–6 · 汉语</span></div></div>
+        <div class="eyebrow">WELCOME · 欢迎</div>
+        <h2 style="font-family:var(--display);font-size:28px;margin:10px 0">${L('Биё шинос шавем!', 'Давайте познакомимся!')}</h2>
+        <p class="soft" style="margin-bottom:24px">${L('Якчанд маълумотро пур кунед, то BAO омӯзишро барои шумо мутобиқ кунад.', 'Заполните пару данных, чтобы BAO мог адаптировать обучение под вас.')}</p>
+        <form id="onboarding-form" class="stack" novalidate>
+          <div class="field"><label for="onboarding-name">${L('Ном ва насаб', 'Имя и фамилия')}</label><input class="input" id="onboarding-name" name="name" type="text" autocomplete="name" maxlength="60" value="${esc(user.name || '')}" required></div>
+          <div class="field"><label for="onboarding-lang">${L('Забони интерфейс', 'Язык интерфейса')}</label><select class="input" id="onboarding-lang" name="preferredLang"><option value="tg" ${state.lang === 'tg' ? 'selected' : ''}>Тоҷикӣ</option><option value="ru" ${state.lang === 'ru' ? 'selected' : ''}>Русский</option></select></div>
+          <div class="field"><label for="onboarding-level">${L('Сатҳи забони чинӣ', 'Ваш уровень китайского')}</label><select class="input" id="onboarding-level" name="learningLevel">${levels.map(([value,label]) => `<option value="${value}" ${level === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Нигоҳ дошта истодаем…', 'Сохраняем…') : L('Оғози омӯзиш', 'Начать обучение')}</button>
+        </form>
+        <p class="tiny muted" style="margin-top:16px;text-align:center">${esc(user.email || '')}</p>
+      </div>
+    </section>
+  </div>`;
+}
+function renderOnboarding() {
+  applyHTML(app, onboardingHTML());
+  window.scrollTo(0, 0);
+}
+
 
 /* ---------- shell ---------- */
 function shell(html, active) {
@@ -673,6 +704,7 @@ function routeName() {
 function navigate(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 async function render(opts = {}) {
   if (!state.me) { renderAuth(); return; }
+  if (state.me.user && state.me.user.onboardingCompleted === false) { renderOnboarding(); return; }
   const r = routeParts();
   app.innerHTML = shell(loadingHTML(), routeName());
   let html = '';
@@ -2531,6 +2563,30 @@ async function onSubmit(e) {
     return;
   }
   try {
+    if (id === 'onboarding-form') {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const name = String(fd.get('name') || '').trim();
+      const preferredLang = String(fd.get('preferredLang') || 'tg');
+      const learningLevel = String(fd.get('learningLevel') || 'beginner');
+      if (!name || name.length > 60) { toast(L('Номро дуруст ворид кунед.', 'Введите корректное имя.'), 'error'); return; }
+      state.authBusy = true;
+      const btn = form.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = L('Нигоҳ дошта истодаем…', 'Сохраняем…'); }
+      try {
+        const data = await api('/api/me', { method: 'PATCH', body: { name, preferredLang, learningLevel, completeOnboarding: true } });
+        state.me = data;
+        state.lang = data.user.preferredLang || preferredLang;
+        localStorage.setItem('bao_lang', state.lang);
+        state.authBusy = false;
+        toast(L('Профил омода аст. Хуш омадед ба BAO!', 'Профиль готов. Добро пожаловать в BAO!') + ' 🎉', 'success');
+        navigate('#/home');
+      } catch (error) {
+        state.authBusy = false;
+        toast(errMsg(error), 'error');
+        renderOnboarding();
+      }
+      return;
+    }
     if (id === 'profile-form') {
       e.preventDefault(); const fd = new FormData(form); const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
       try {
