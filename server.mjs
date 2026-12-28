@@ -141,6 +141,74 @@ function route(method, pattern, handler, opts = {}) {
 
 route('GET', '/api/health', async () => ({ ok: true, database: 'sqlite', time: nowIso(), freeMode: isFreeMode(), providers: providerRuntimeInfo(), email: { configured: mailerConfigured() } }));
 
+route('GET', '/api/auth/google/config', async () => ({
+  clientId: String(process.env.GOOGLE_CLIENT_ID || '').trim(),
+  enabled: Boolean(String(process.env.GOOGLE_CLIENT_ID || '').trim()),
+}));
+
+route('POST', '/api/auth/google', async (ctx) => {
+  rateLimit(`google-login:${ctx.ip}`, 20, 10 * 60 * 1000);
+  const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  if (!clientId) throw new HttpError(503, 'GOOGLE_LOGIN_NOT_CONFIGURED');
+  const credential = String(ctx.body?.credential || '');
+  if (!credential || credential.length > 12000) throw new HttpError(400, 'INVALID_GOOGLE_CREDENTIAL');
+
+  let claims;
+  try {
+    const response = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential), {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error('Google token rejected');
+    claims = await response.json();
+  } catch {
+    throw new HttpError(401, 'INVALID_GOOGLE_CREDENTIAL');
+  }
+  const issuerOk = claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com';
+  const expiry = Number(claims.exp) * 1000;
+  const email = String(claims.email || '').trim().toLowerCase();
+  if (!issuerOk || claims.aud !== clientId || !Number.isFinite(expiry) || expiry <= Date.now()
+      || claims.email_verified !== 'true' || !claims.sub || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) {
+    throw new HttpError(401, 'INVALID_GOOGLE_CREDENTIAL');
+  }
+
+  let row = db.prepare('SELECT u.* FROM google_accounts g JOIN users u ON u.id = g.user_id WHERE g.google_sub = ?').get(String(claims.sub));
+  if (!row) {
+    // Link only a Google-verified email to its existing Bao account.
+    row = findUserByEmail(email);
+    if (row && row.status && row.status !== 'active') throw new HttpError(403, 'ACCOUNT_BLOCKED');
+    if (!row) {
+      const created = createUser({
+        email,
+        password: crypto.randomBytes(48).toString('base64url'),
+        name: String(claims.name || email.split('@')[0]).trim().slice(0, 60),
+        preferredLang: ctx.body?.preferredLang,
+      });
+      row = getUserById(created.id);
+      audit(row.id, 'auth.google_register', 'user', row.id, null, ctx.ip);
+    } else {
+      audit(row.id, 'auth.google_link', 'user', row.id, { provider: 'google' }, ctx.ip);
+    }
+    try {
+      db.prepare('INSERT INTO google_accounts (google_sub, user_id, email, created_at) VALUES (?,?,?,?)')
+        .run(String(claims.sub), row.id, email, nowIso());
+    } catch {
+      throw new HttpError(409, 'GOOGLE_ACCOUNT_ALREADY_LINKED');
+    }
+  }
+  if (row.status && row.status !== 'active') throw new HttpError(403, 'ACCOUNT_BLOCKED');
+  if (isOwner(row) && getOwnerTwoFactorState().enabled) {
+    const challenge = createLoginChallenge(row.id);
+    return { twoFactorRequired: true, challengeToken: challenge.token, expiresAt: challenge.expiresAt };
+  }
+  const sess = createSession(row.id);
+  setSessionCookie(ctx.req, ctx.res, sess.token, sess.maxAge);
+  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(nowIso(), row.id);
+  audit(row.id, 'auth.google_login', 'user', row.id, null, ctx.ip);
+  return mePayload(getUserById(row.id));
+});
+
+
 /* --- auth --- */
 route('POST', '/api/auth/register', async (ctx) => {
   rateLimit(`register:${ctx.ip}`, 20, 10 * 60 * 1000);
