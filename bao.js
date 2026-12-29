@@ -3,7 +3,7 @@ const app = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');
 
 const state = {
-  me: null, lang: localStorage.getItem('bao_lang') || 'tg',
+  me: null, guest: false, guestDone: JSON.parse(localStorage.getItem('bao_guest_done') || '[]'), lang: localStorage.getItem('bao_lang') || 'tg',
   authMode: 'login', authError: '', authBusy: false, loginEmail: '', reset: null,
   lesson: null, curriculum: null,
   vocab: { level: '', search: '', page: 1, limit: 10, rows: [], total: 0, pages: 1, loading: false, error: null },
@@ -527,6 +527,8 @@ function authHTML() {
           <div class="field"><label for="reg-password">${L('Рамз (ҳадди ақал 8 аломат)', 'Пароль (минимум 8 символов)')}</label>${pwField('reg-password', 'password', 'new-password')}${pwStrengthHTML('')}</div>
           <button class="btn btn-primary btn-lg btn-block" type="submit" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? L('Сохта истодаем…', 'Создаём…') : L('Сохтани ҳисоб', 'Создать аккаунт')}</button>
         </form>
+        <button type="button" class="btn btn-ghost btn-lg btn-block" data-action="guest-start" style="margin-top:12px">${L('Идома ҳамчун меҳмон', 'Продолжить как гость')} →</button>
+        <div class="tiny muted center mt-2">${L('Се дарси HSK 1 бе бақайдгирӣ', 'Три урока HSK 1 без регистрации')}</div>
         <div class="notice auth-note"><span>🔐</span><div>${L('Рамз бо scrypt ҳаш карда мешавад. Сессия дар cookie-и HttpOnly нигоҳ дошта мешавад.', 'Пароль хешируется scrypt. Сессия хранится в HttpOnly-cookie.')}</div></div>`;
   return `<div class="auth-wrap">
     <section class="auth-hero">
@@ -738,7 +740,13 @@ function routeName() {
 }
 function navigate(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 async function render(opts = {}) {
-  if (!state.me) { renderAuth(); return; }
+  if (!state.me && !state.guest) { renderAuth(); return; }
+  if (state.guest) {
+    const r = routeParts();
+    app.innerHTML = r.name === 'lesson' ? await screenGuestLesson(r.arg) : await screenGuestHome();
+    if (!opts.keepScroll) window.scrollTo(0, 0);
+    return;
+  }
   if (state.me.user && state.me.user.onboardingCompleted === false) { renderOnboarding(); return; }
   const r = routeParts();
   app.innerHTML = shell(loadingHTML(), routeName());
@@ -891,6 +899,32 @@ function lockedLessonHTML(lesson, id) {
       <a class="btn btn-primary btn-lg" href="#/premium">${L('Кушодани Premium — $6.50 / 30 рӯз', 'Открыть Premium — $6.50 / 30 дней')} →</a>
     </div></div>`;
 }
+async function screenGuestHome() {
+  const data = await api('/api/guest/lessons');
+  const lessons = data.lessons || [];
+  const done = new Set((state.guestDone || []).map(Number));
+  const cards = lessons.map((ls, index) => `
+    <button class="lesson-card" data-action="open-lesson" data-id="${ls.id}" style="text-align:left">
+      <div class="lc-top"><span class="lesson-no">${L('Қадами', 'Шаг')} ${index + 1}</span><span class="badge ${done.has(Number(ls.id)) ? 'green' : 'red'}">${done.has(Number(ls.id)) ? L('Анҷом шуд', 'Пройдено') : L('Ройгон', 'Бесплатно')}</span></div>
+      <h4>${esc(ls.title?.[state.lang] || ls.title?.ru || `${L('Дарси', 'Урок')} ${ls.lessonNo}`)}</h4>
+      <div class="lesson-words-preview">${(ls.firstWords || []).slice(0, 3).map((w) => `<span><b>${esc(w.hanzi)}</b>${esc(w.pinyin)}</span>`).join('')}</div>
+      <div class="level-foot"><span>HSK 1 · ${L('Дарси', 'Урок')} ${ls.lessonNo}</span><span>▶</span></div>
+    </button>`).join('');
+  return `<div class="auth-wrap" style="grid-template-columns:1fr;min-height:100vh"><section class="auth-panel"><div class="auth-card" style="max-width:760px">
+    <div class="auth-brand"><div class="brand-mark">宝</div><div><b>BAO CHINESE</b><span>HSK 1 · ${L('Режими меҳмон', 'Гостевой режим')}</span></div></div>
+    <div class="eyebrow mt-3">${L('ОЗМОИШИ РОЙГОН', 'БЕСПЛАТНЫЙ ПРОБНЫЙ ДОСТУП')}</div>
+    <h1 style="font-family:var(--display);font-size:30px;margin:8px 0">${L('Се дарси аввалро санҷед', 'Попробуйте первые три урока')}</h1>
+    <p class="soft">${L('Бе бақайдгирӣ омӯзед. Пешрафт танҳо дар ин браузер нигоҳ дошта мешавад; барои нигоҳдории доимӣ ҳисоб созед.', 'Учитесь без регистрации. Прогресс хранится только в этом браузере; для постоянного сохранения создайте аккаунт.')}</p>
+    <div class="lessons-grid mt-3">${cards || `<div class="notice">${L('Дарсҳои санҷишӣ ҳоло дастрас нестанд.', 'Пробные уроки пока недоступны.')}</div>`}</div>
+    <div class="row wrap mt-3" style="gap:10px"><button class="btn btn-primary" data-action="guest-register">${L('Сохтани ҳисоб', 'Создать аккаунт')}</button><button class="btn btn-ghost" data-action="guest-exit">${L('Ба саҳифаи воридшавӣ', 'Ко входу')}</button></div>
+    <p class="tiny muted mt-3">${done.size}/3 ${L('дарс анҷом шуд', 'урока пройдено')} · ${L('Premium ва дарсҳои боқимонда бастаанд', 'Premium и остальные уроки закрыты')}</p>
+  </div></section></div>`;
+}
+async function screenGuestLesson(arg) {
+  const pack = await api(`/api/guest/lessons/${Number(arg)}?lang=${state.lang}`);
+  state.lesson = { pack, index: 0, answers: [], selected: null, text: '', checked: null, result: null, submitting: false, guest: true };
+  return lessonHTML();
+}
 async function screenLesson(arg) {
   const id = Number(arg);
   try {
@@ -979,7 +1013,9 @@ function lessonResultHTML(s) {
     <p class="soft">${L('Дарси', 'Урок')} ${l.lessonNo} · HSK ${l.level} · ${esc(l.title[state.lang] || l.title.ru)}</p>
     <div class="score-ring" style="--p:${res.score}"><div><b>${res.score}%</b><span>${res.correct}/${res.total}</span></div></div>
     <div class="result-stats"><span class="badge gold">+${res.xpAwarded} XP</span><span class="badge green">✓ ${res.correct} ${L('дуруст', 'верно')}</span><span class="badge ${res.score >= 50 ? 'blue' : 'red'}">${res.total - res.correct} ${L('хато', 'ошибок')}</span></div>
-    <div class="row" style="justify-content:center;flex-wrap:wrap"><a class="btn btn-primary btn-lg" href="#/learn/${l.level}" data-action="go-learn" data-level="${l.level}">${L('Ба дарсҳои HSK', 'К урокам HSK')} ${l.level}</a><button class="btn btn-ghost btn-lg" data-action="retry-lesson">${L('Такрор', 'Повторить')}</button></div>
+    ${s.guest
+      ? `<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn btn-primary btn-lg" data-action="guest-home">${L('Ба дарсҳои санҷишӣ', 'К пробным урокам')}</button><button class="btn btn-ghost btn-lg" data-action="guest-register">${L('Сохтани ҳисоб', 'Создать аккаунт')} →</button></div><p class="tiny muted center mt-2">${L('Натиҷаи шумо дар ин браузер нигоҳ дошта шуд.', 'Результат сохранён только в этом браузере.')}</p>`
+      : `<div class="row" style="justify-content:center;flex-wrap:wrap"><a class="btn btn-primary btn-lg" href="#/learn/${l.level}" data-action="go-learn" data-level="${l.level}">${L('Ба дарсҳои HSK', 'К урокам HSK')} ${l.level}</a><button class="btn btn-ghost btn-lg" data-action="retry-lesson">${L('Такрор', 'Повторить')}</button></div>`}
     <div class="result-review"><div class="card-title"><h3>${L('Калимаҳои дарс', 'Слова урока')}</h3><span class="pill">${pack.exercises.length} ${L('калима', 'слов')}</span></div>${review}</div>
   </div></div>`;
 }
@@ -2091,7 +2127,13 @@ async function submitLesson() {
   const s = state.lesson; if (!s || s.submitting || s.result) return;
   s.submitting = true; paintView(lessonHTML());
   try {
-    const res = await api(`/api/lessons/${s.pack.lesson.id}/complete`, { method: 'POST', body: { answers: s.answers, lang: state.lang } });
+    const res = s.guest
+      ? await api(`/api/guest/lessons/${s.pack.lesson.id}/complete`, { method: 'POST', body: { answers: s.answers, lang: state.lang } })
+      : await api(`/api/lessons/${s.pack.lesson.id}/complete`, { method: 'POST', body: { answers: s.answers, lang: state.lang } });
+    if (s.guest) {
+      state.guestDone = [...new Set([...(state.guestDone || []), Number(s.pack.lesson.id)])];
+      localStorage.setItem('bao_guest_done', JSON.stringify(state.guestDone));
+    }
     if (state.lesson !== s) return;
     s.submitting = false; s.result = res; await refreshMeQuiet(); paintView(lessonHTML()); window.scrollTo(0, 0);
   } catch (error) {
@@ -2470,6 +2512,10 @@ async function onClick(e) {
   const action = el.dataset.action; e.preventDefault();
   try {
     if (await handleAdminAction(action, el)) return;
+    if (action === 'guest-start') { state.guest = true; state.me = null; state.lesson = null; history.replaceState(null, '', location.pathname + location.search + '#/home'); await render(); return; }
+    if (action === 'guest-register') { state.guest = false; state.lesson = null; state.authMode = 'register'; state.authError = ''; history.replaceState(null, '', location.pathname + location.search); renderAuth(); return; }
+    if (action === 'guest-exit') { state.guest = false; state.lesson = null; history.replaceState(null, '', location.pathname + location.search); renderAuth(); return; }
+    if (action === 'guest-home') { state.lesson = null; navigate('#/home'); return; }
     if (action === 'lang') { await setLang(el.dataset.lang); return; }
     if (action === 'auth-tab') { state.authMode = el.dataset.mode === 'register' ? 'register' : 'login'; state.authError = ''; state.twoFactor = null; state.reset = null; await render(); return; }
     if (action === 'twofa-cancel') { state.twoFactor = null; state.authError = ''; state.authBusy = false; renderAuth(); return; }
@@ -2788,7 +2834,7 @@ async function init() {
     window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoiceControls);
   }
   preloadMascots();
-  try { state.me = await api('/api/me'); } catch { state.me = null; }
+  try { state.me = await api('/api/me'); state.guest = false; } catch { state.me = null; }
   let afterCheckout = false;
   if (openResetFromHash()) { /* show the reset form */ } else if (state.me) {
     if (!localStorage.getItem('bao_lang')) { state.lang = state.me.user.preferredLang || 'tg'; localStorage.setItem('bao_lang', state.lang); }
