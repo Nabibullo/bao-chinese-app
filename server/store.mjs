@@ -1006,6 +1006,33 @@ export function ensureLessons(curriculum, level) {
 export function getLessonRow(lessonId) {
   return db.prepare('SELECT * FROM lessons WHERE id = ?').get(lessonId) || null;
 }
+export function getGuestLessons() {
+  const rows = db.prepare("SELECT * FROM lessons WHERE curriculum = '3.0' AND level = 1 AND is_published = 1 ORDER BY lesson_no LIMIT 3").all();
+  return rows.map((lesson) => getLessonInfo(lesson, null));
+}
+function isGuestLesson(lessonId) {
+  return Boolean(db.prepare("SELECT 1 AS ok FROM (SELECT id FROM lessons WHERE curriculum = '3.0' AND level = 1 AND is_published = 1 ORDER BY lesson_no LIMIT 3) WHERE id = ?").get(Number(lessonId)));
+}
+export function buildGuestLessonExercises(lessonId, lang = 'tg') {
+  if (!isGuestLesson(lessonId)) return null;
+  return buildLessonExercises(lessonId, lang);
+}
+export function completeGuestLesson(lessonId, answers, lang = 'tg') {
+  const pack = buildGuestLessonExercises(lessonId, lang);
+  if (!pack) { const e = new Error('LESSON_NOT_FOUND'); e.code = 'LESSON_NOT_FOUND'; throw e; }
+  const submitted = Array.isArray(answers) ? answers : [];
+  const results = pack.exercises.map((ex, i) => {
+    const a = submitted[i];
+    const correct = ex.type === 'type'
+      ? Boolean(a && typeof a.value === 'string' && ex.acceptedLoose.includes(pinyinLoose(a.value)))
+      : Boolean(a && Number(a.value) === ex.answerIndex);
+    return { wordId: ex.wordId, type: ex.type, correct, correctAnswer: ex.type === 'type' ? ex.answerText : ex.options[ex.answerIndex] };
+  });
+  const correct = results.filter((r) => r.correct).length;
+  const total = results.length;
+  return { success: true, score: total ? Math.round((correct / total) * 100) : 0, correct, total, xpAwarded: 0, results, lessonId: Number(lessonId), guest: true };
+}
+
 export function getLessonInfo(lesson, userId) {
   const words = db.prepare('SELECT v.id, v.hanzi, v.pinyin, v.pinyin_numbered, v.ru, v.tg, v.en FROM lesson_words lw JOIN vocabulary v ON v.id = lw.vocabulary_id WHERE lw.lesson_id = ? ORDER BY lw.position').all(lesson.id);
   const progress = userId ? db.prepare('SELECT * FROM lesson_progress WHERE user_id = ? AND lesson_id = ?').get(userId, lesson.id) : null;
