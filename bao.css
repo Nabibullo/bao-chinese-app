@@ -205,6 +205,13 @@ textarea.input { resize: vertical; min-height: 76px; line-height: 1.45; }
 .icon-btn:hover { background: var(--bg-2); color: var(--ink); }
 .main { flex: 1; min-width: 0; margin-left: var(--side-w); padding: 28px clamp(18px, 3.4vw, 46px) 56px; }
 .view { max-width: 1160px; margin: 0 auto; }
+.contacts-footer { max-width: 1160px; margin: 36px auto 0; padding-top: 20px; border-top: 1px solid var(--line); text-align: center; }
+.contacts-footer p { font-size: 13px; font-weight: 800; color: var(--ink-mute); margin-bottom: 10px; }
+.contacts-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.contacts-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 800; }
+.contacts-link:hover { border-color: var(--red); }
+.contacts-link.wa svg { color: #25d366; }
+.contacts-link.ig svg { color: #c13584; }
 .mobile-top { display: none; }
 .bottom-nav { display: none; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
