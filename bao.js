@@ -3,7 +3,7 @@ const app = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');
 
 const state = {
-  me: null, guest: false, guestDone: JSON.parse(localStorage.getItem('bao_guest_done') || '[]'), lang: localStorage.getItem('bao_lang') || 'tg',
+  me: null, guest: false, guestDone: (() => { try { const v = JSON.parse(localStorage.getItem('bao_guest_done') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })(), lang: localStorage.getItem('bao_lang') || 'tg',
   authMode: 'login', authError: '', authBusy: false, loginEmail: '', reset: null,
   lesson: null, curriculum: null,
   vocab: { level: '', search: '', page: 1, limit: 10, rows: [], total: 0, pages: 1, loading: false, error: null },
