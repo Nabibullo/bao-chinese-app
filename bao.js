@@ -912,6 +912,7 @@ async function screenGuestHome() {
     </button>`).join('');
   return `<div class="auth-wrap" style="grid-template-columns:1fr;min-height:100vh"><section class="auth-panel"><div class="auth-card" style="max-width:760px">
     <div class="auth-brand"><div class="brand-mark">宝</div><div><b>BAO CHINESE</b><span>HSK 1 · ${L('Режими меҳмон', 'Гостевой режим')}</span></div></div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin:12px 0"><button class="lang-btn ${state.lang === 'tg' ? 'active' : ''}" data-action="lang" data-lang="tg">Тоҷикӣ</button><button class="lang-btn ${state.lang === 'ru' ? 'active' : ''}" data-action="lang" data-lang="ru">Русский</button></div>
     <div class="eyebrow mt-3">${L('ОЗМОИШИ РОЙГОН', 'БЕСПЛАТНЫЙ ПРОБНЫЙ ДОСТУП')}</div>
     <h1 style="font-family:var(--display);font-size:30px;margin:8px 0">${L('Се дарси аввалро санҷед', 'Попробуйте первые три урока')}</h1>
     <p class="soft">${L('Бе бақайдгирӣ омӯзед. Пешрафт танҳо дар ин браузер нигоҳ дошта мешавад; барои нигоҳдории доимӣ ҳисоб созед.', 'Учитесь без регистрации. Прогресс хранится только в этом браузере; для постоянного сохранения создайте аккаунт.')}</p>
@@ -1014,7 +1015,7 @@ function lessonResultHTML(s) {
     <div class="score-ring" style="--p:${res.score}"><div><b>${res.score}%</b><span>${res.correct}/${res.total}</span></div></div>
     <div class="result-stats"><span class="badge gold">+${res.xpAwarded} XP</span><span class="badge green">✓ ${res.correct} ${L('дуруст', 'верно')}</span><span class="badge ${res.score >= 50 ? 'blue' : 'red'}">${res.total - res.correct} ${L('хато', 'ошибок')}</span></div>
     ${s.guest
-      ? `<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn btn-primary btn-lg" data-action="guest-home">${L('Ба дарсҳои санҷишӣ', 'К пробным урокам')}</button><button class="btn btn-ghost btn-lg" data-action="guest-register">${L('Сохтани ҳисоб', 'Создать аккаунт')} →</button></div><p class="tiny muted center mt-2">${L('Натиҷаи шумо дар ин браузер нигоҳ дошта шуд.', 'Результат сохранён только в этом браузере.')}</p>`
+      ? `<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn btn-primary btn-lg" data-action="guest-home">${L('Ба дарсҳои санҷишӣ', 'К пробным урокам')}</button><button class="btn btn-ghost btn-lg" data-action="guest-register">${L('Сохтани ҳисоб', 'Создать аккаунт')} →</button></div><p class="tiny muted center mt-2">${L('Статуси анҷоми дарс дар ин браузер нигоҳ дошта мешавад.', 'В этом браузере сохраняется только отметка о прохождении урока.')}</p>`
       : `<div class="row" style="justify-content:center;flex-wrap:wrap"><a class="btn btn-primary btn-lg" href="#/learn/${l.level}" data-action="go-learn" data-level="${l.level}">${L('Ба дарсҳои HSK', 'К урокам HSK')} ${l.level}</a><button class="btn btn-ghost btn-lg" data-action="retry-lesson">${L('Такрор', 'Повторить')}</button></div>`}
     <div class="result-review"><div class="card-title"><h3>${L('Калимаҳои дарс', 'Слова урока')}</h3><span class="pill">${pack.exercises.length} ${L('калима', 'слов')}</span></div>${review}</div>
   </div></div>`;
