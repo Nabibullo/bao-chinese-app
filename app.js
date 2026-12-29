@@ -502,6 +502,7 @@ function renderApp() {
       <main class="content" id="main-content">${renderView()}</main>
     </div>
   </div>${renderMobileNav()}`;
+  refreshVoiceSettings();
 }
 function renderModalHtml() {
   if (!modal) return '';
