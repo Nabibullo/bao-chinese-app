@@ -6,6 +6,7 @@ import {
   ROOT, db, audit, getSetting, setSetting, DEFAULT_SETTINGS, MASK, PAYMENT_METHODS, providerConfigured, paymentOptions, getPlan,
   createUser, findUserByEmail, verifyPassword, createSession, deleteSession, getUserBySession, getUserById, publicUser, updateUser,
   getSubscription, hasPremiumAccess, getCurriculumOverview, getLessonRow, getLessonInfo, buildLessonExercises, completeLesson,
+  getGuestLessons, buildGuestLessonExercises, completeGuestLesson,
   listVocabulary, getVocabularyById, updateVocabulary, importVocabularyRows, getNotifications, markNotificationsRead, getUserStats,
   adminOverview, adminPayments, adminSubscriptions, adminPayouts, upsertPayout, adminUsers, adminVocabularyCounts, adminListLessons, setLessonAccess,
   normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode, getMembership, manualPaymentConfig,
@@ -320,6 +321,20 @@ route('PATCH', '/api/me', async (ctx) => {
 
 route('GET', '/api/notifications', async (ctx) => ({ notifications: getNotifications(ctx.user.id) }), { auth: true });
 route('POST', '/api/notifications/read', async (ctx) => { markNotificationsRead(ctx.user.id); return { ok: true }; }, { auth: true });
+
+/* --- public guest trial: exactly the first three published HSK 1 lessons --- */
+route('GET', '/api/guest/lessons', async () => ({ lessons: getGuestLessons() }));
+route('GET', '/api/guest/lessons/:id', async (ctx) => {
+  const lang = ctx.query.lang === 'ru' ? 'ru' : 'tg';
+  const pack = buildGuestLessonExercises(Number(ctx.params.id), lang);
+  if (!pack) throw new HttpError(404, 'LESSON_NOT_FOUND');
+  return pack;
+});
+route('POST', '/api/guest/lessons/:id/complete', async (ctx) => {
+  const lang = ctx.body?.lang === 'ru' ? 'ru' : 'tg';
+  try { return completeGuestLesson(Number(ctx.params.id), ctx.body?.answers, lang); }
+  catch (error) { if (error.code === 'LESSON_NOT_FOUND') throw new HttpError(404, 'LESSON_NOT_FOUND'); throw error; }
+});
 
 /* --- learning --- */
 route('GET', '/api/curriculum', async (ctx) => getCurriculumOverview(ctx.user), { auth: true });

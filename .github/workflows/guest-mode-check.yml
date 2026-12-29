@@ -1,0 +1,28 @@
+name: Guest Mode Syntax Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "bao.js"
+      - "server.mjs"
+      - "server/store.mjs"
+      - ".github/workflows/guest-mode-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check JavaScript syntax
+        run: |
+          node --check bao.js
+          node --check server.mjs
+          node --check server/store.mjs
