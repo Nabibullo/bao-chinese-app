@@ -28,7 +28,7 @@ function dayDiff(from, to) {
 function defaultState() {
   return {
     lang: 'tg', courseId: 'en', xp: 0, streak: 0, lastDay: null, dailyXp: 0, dailyDate: todayKey(),
-    name: '', completed: { en: [], zh: [], ru: [] }, perfect: [],
+    name: '', voiceURI: '', voiceRate: 0.9, completed: { en: [], zh: [], ru: [] }, perfect: [],
   };
 }
 function loadState() {
@@ -41,6 +41,8 @@ function loadState() {
     next.lang = parsed.lang === 'ru' ? 'ru' : 'tg';
     next.courseId = COURSES.some((c) => c.id === parsed.courseId) ? parsed.courseId : 'en';
     next.name = typeof parsed.name === 'string' ? parsed.name.slice(0, 24) : '';
+    next.voiceURI = typeof parsed.voiceURI === 'string' ? parsed.voiceURI : '';
+    next.voiceRate = Math.min(1.2, Math.max(0.6, Number(parsed.voiceRate) || 0.9));
     next.xp = Number(parsed.xp) || 0;
     next.streak = Number(parsed.streak) || 0;
     next.completed = { en: [], zh: [], ru: [] };
@@ -462,6 +464,21 @@ function renderProfile() {
         <span class="cp-count">${s.done}/${s.total}</span>
       </div>`; }).join('')}
     </section>
+    <section class="profile-card voice-settings-card">
+      <div class="card-title"><h2>🔊 Танзимоти овоз / Настройки голоса</h2></div>
+      <p class="muted" id="bao-voice-note">Загружаем доступные китайские голоса устройства…</p>
+      <div class="field">
+        <label for="bao-voice-select">Китайский голос (普通话)</label>
+        <select id="bao-voice-select" class="voice-select">
+          <option value="">Автоматически — системный голос</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="bao-voice-rate">Скорость: <output id="bao-voice-rate-value">${Number(state.voiceRate || 0.9).toFixed(1)}×</output></label>
+        <input id="bao-voice-rate" class="voice-rate" type="range" min="0.6" max="1.2" step="0.1" value="${Number(state.voiceRate || 0.9)}" />
+      </div>
+      <button class="btn btn-secondary btn-sm" type="button" data-action="test-voice">▶ Прослушать пример</button>
+    </section>
     <section class="danger-zone">
       <div><b>${esc(t('settings'))}</b><p>${esc(t('resetTextShort'))}</p></div>
       <button class="btn btn-danger-soft btn-sm" data-action="ask-reset">${icon('refresh', 15)} ${esc(t('resetProgress'))}</button>
@@ -848,17 +865,42 @@ function renderSummary() {
 }
 
 /* ---------- audio ---------- */
-function speak(text, lang, rate = 0.9) {
+function chineseVoices() {
+  if (!('speechSynthesis' in window)) return [];
+  return window.speechSynthesis.getVoices().filter((v) => /^zh([_-]|$)/i.test(v.lang || ''));
+}
+function selectedVoice() {
+  const voices = chineseVoices();
+  return voices.find((v) => v.voiceURI === state.voiceURI) || null;
+}
+function refreshVoiceSettings() {
+  const select = $('#bao-voice-select');
+  const note = $('#bao-voice-note');
+  if (!select) return;
+  const voices = chineseVoices();
+  const current = state.voiceURI;
+  select.innerHTML = '<option value="">自动选择系统中文语音</option>' + voices.map((v) =>
+    `<option value="${esc(v.voiceURI)}">${esc(v.name)} — ${esc(v.lang)}${v.default ? ' · 默认' : ''}</option>`
+  ).join('');
+  select.value = voices.some((v) => v.voiceURI === current) ? current : '';
+  if (!voices.length) {
+    note.textContent = '中文语音未找到。请在 Android 设置 → 文字转语音输出中安装中文语音数据，然后重新打开 Bao Chinese。';
+  } else {
+    note.textContent = `Доступно китайских голосов: ${voices.length}. Список зависит от голосов, установленных на устройстве.`;
+  }
+}
+function speak(text, lang, rate = state.voiceRate || 0.9) {
   if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
   try {
-    window.speechSynthesis.cancel();
+    const synth = window.speechSynthesis;
+    synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     u.rate = rate;
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const voice = voices.find((v) => v.lang === lang) || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
-    if (voice) u.voice = voice;
-    window.speechSynthesis.speak(u);
+    const voice = selectedVoice() || chineseVoices().find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ||
+      chineseVoices().find((v) => v.lang.toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
+    if (voice) { u.voice = voice; u.lang = voice.lang; }
+    synth.speak(u);
     return true;
   } catch { return false; }
 }
@@ -866,7 +908,7 @@ function playCurrentAudio(slow) {
   if (!session) return;
   const ex = currentExercise();
   if (!ex || !ex.audio) return;
-  const ok = speak(ex.audio, sessionCourse().speech, slow ? 0.65 : 0.9);
+  const ok = speak(ex.audio, sessionCourse().speech, slow ? Math.max(0.6, (state.voiceRate || 0.9) - 0.2) : (state.voiceRate || 0.9));
   if (!ok) {
     session.showTranscript = true;
     renderLesson();
@@ -952,6 +994,7 @@ const actions = {
     renderLesson();
   },
   'play-audio': (val, el) => playCurrentAudio(el.dataset.slow === '1'),
+  'test-voice': () => speak('你好！欢迎来到 Bao Chinese。我们一起学习中文吧！', 'zh-CN', state.voiceRate || 0.9),
   'show-transcript': () => { if (session) { session.showTranscript = true; renderLesson(); } },
   'add-token': (val) => {
     if (!session || session.checked) return;
@@ -999,10 +1042,24 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('input', (event) => {
+  if (event.target && event.target.id === 'bao-voice-rate') {
+    state.voiceRate = Math.min(1.2, Math.max(0.6, Number(event.target.value) || 0.9));
+    const output = $('#bao-voice-rate-value');
+    if (output) output.textContent = state.voiceRate.toFixed(1) + '×';
+    saveState();
+  }
   if (event.target && event.target.id === 'type-input' && session && !session.checked) {
     session.typed = event.target.value;
     const btn = $('[data-action="check-answer"]');
     if (btn) btn.disabled = !canCheckCurrent(currentExercise());
+  }
+});
+
+document.addEventListener('change', (event) => {
+  if (event.target && event.target.id === 'bao-voice-select') {
+    state.voiceURI = event.target.value || '';
+    saveState();
+    showToast('Голос сохранён', 'success');
   }
 });
 
@@ -1042,5 +1099,10 @@ function init() {
   document.documentElement.lang = state.lang === 'tg' ? 'tg' : 'ru';
   if (!['learn', 'practice', 'leaderboard', 'profile'].includes(state.view)) state.view = 'learn';
   render();
+  if ('speechSynthesis' in window) {
+    refreshVoiceSettings();
+    window.speechSynthesis.addEventListener('voiceschanged', refreshVoiceSettings);
+    setTimeout(refreshVoiceSettings, 300);
+  }
 }
 init();
