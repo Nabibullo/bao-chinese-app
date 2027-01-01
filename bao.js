@@ -864,16 +864,17 @@ function newLearnerGuideHTML(lessons) {
     </section>`;
 }
 async function screenHome() {
-  const [cur, me] = await Promise.all([loadCurriculum(), refreshMe()]);
+  const [cur, me, draftData] = await Promise.all([loadCurriculum(), refreshMe(), api('/api/lesson-drafts/active').catch(() => ({ draft: null }))]);
   if (!state.me) throw Object.assign(new Error('UNAUTHENTICATED'), { code: 'UNAUTHENTICATED' });
   const stats = me.stats; const levels = cur.levels;
   const all = levels.flatMap((l) => l.lessons.map((x) => ({ ...x, level: l.level })));
-  const next = all.find((l) => !l.locked && !l.completed) || all.find((l) => !l.locked) || null;
+  const draftLesson = draftData.draft ? all.find((l) => Number(l.id) === Number(draftData.draft.lessonId)) : null;
+  const next = draftLesson || all.find((l) => !l.locked && !l.completed) || all.find((l) => !l.locked) || null;
   const firstName = (me.user.name || '').split(' ')[0] || L('дӯст', 'друг');
   const free = isFree();
   const pct = Math.min(100, Math.round((stats.dailyXp / Math.max(1, stats.dailyGoal)) * 100));
   const cta = next
-    ? `<button class="btn btn-gold btn-lg" data-action="resume-lesson" data-id="${next.id}">▶ ${L('Идома', 'Продолжить')} · HSK ${next.level} · ${L('Дарси', 'Урок')} ${next.lessonNo}</button>`
+    ? `<button class="btn btn-gold btn-lg" data-action="resume-lesson" data-id="${next.id}">▶ ${draftLesson ? L('Идомаи дарс', 'Продолжить урок') : L('Идома', 'Продолжить')} · HSK ${next.level} · ${L('Дарси', 'Урок')} ${next.lessonNo}</button>`
     : `<a class="btn btn-gold btn-lg" href="#/premium">${L('Кушодани HSK 2–6', 'Открыть HSK 2–6')} ✦</a>`;
   const levelCards = levels.map((lv) => {
     const done = lv.completedLessons; const total = lv.lessonCount; const p = total ? Math.round((done / total) * 100) : 0;
@@ -2186,10 +2187,15 @@ async function setLang(lang) {
   await render();
 }
 async function refreshMeQuiet() { try { state.me = await api('/api/me'); } catch { /* ignore */ } }
+let lessonDraftSaveTimer = null;
 function saveCurrentLessonDraft() {
   const s = state.lesson;
   if (!s || s.guest || !s.pack?.lesson?.id) return Promise.resolve();
   return api(`/api/lessons/${s.pack.lesson.id}/draft`, { method: 'PUT', body: { index: s.index, answers: s.answers, selected: s.selected, text: s.text, checked: s.checked } }).catch(() => {});
+}
+function queueLessonDraftSave() {
+  if (lessonDraftSaveTimer) clearTimeout(lessonDraftSaveTimer);
+  lessonDraftSaveTimer = setTimeout(() => { lessonDraftSaveTimer = null; saveCurrentLessonDraft(); }, 450);
 }
 function handleOptionSelect(el) {
   const s = state.lesson; if (!s || s.checked || s.result) return;
@@ -2682,6 +2688,7 @@ function onInput(e) {
   if (el.id === 'type-input') {
     const s = state.lesson; if (!s) return; s.text = el.value;
     const btn = document.getElementById('check-btn'); if (btn) btn.disabled = !el.value.trim();
+    queueLessonDraftSave();
   } else if (el.dataset.editField) {
     if (!state.editWordDraft) state.editWordDraft = {}; state.editWordDraft[el.dataset.editField] = el.value;
   } else if (el.dataset.studentExpiry) {
