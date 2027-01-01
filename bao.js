@@ -1407,6 +1407,8 @@ async function screenProfile() {
   const me = await refreshMe();
   if (!me) throw Object.assign(new Error('UNAUTHENTICATED'), { code: 'UNAUTHENTICATED' });
   const progress = await api('/api/profile/progress');
+  let pushSubscribed = false;
+  try { if ('serviceWorker' in navigator && 'PushManager' in window) pushSubscribed = Boolean(await (await navigator.serviceWorker.ready).pushManager.getSubscription()); } catch { /* notifications are optional */ }
   const u = me.user; const initial = (u.name || 'B').trim().charAt(0).toUpperCase() || 'B';
   const icons = { payment_ok: '✅', payment_failed: '⚠️', canceled: '🗓', expired: '⌛', refunded: '↩️' };
   const notifs = (me.notifications || []).length
@@ -1438,7 +1440,7 @@ async function screenProfile() {
         </div>
         <div class="card"><div class="card-title"><h3>🔔 ${L('Ёдрасонии ҳаррӯза', 'Ежедневные напоминания')}</h3><span class="pill">Bao Reminder</span></div>
           <p class="small soft mb-2">${L('Бао ҳар рӯз дар вақти интихобшуда ба шумо хотиррасон мекунад, ки омӯзиши забони чиниро идома диҳед.', 'Bao будет каждый день напоминать продолжить изучение китайского языка.')}</p>
-          <div class="row wrap"><button class="btn btn-primary" type="button" data-action="toggle-push-reminders">${L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления')}</button></div>
+          <div class="row wrap"><button class="btn btn-primary" type="button" data-action="toggle-push-reminders">${pushSubscribed ? L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления') : L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления')}</button></div>
           <p class="tiny muted mt-2">${L('Вақти ёдрасонӣ: ҳар рӯз соати 20:00 бо вақти маҳаллии шумо.', 'Время напоминания: ежедневно в 20:00 по вашему местному времени.')}</p>
         </div>
         <div class="card voice-settings-card"><div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
