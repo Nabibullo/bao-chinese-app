@@ -2639,7 +2639,8 @@ async function togglePushReminders(button) {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') { toast(L('Иҷозати огоҳинома дода нашуд.', 'Разрешение на уведомления не предоставлено.'), 'error'); return; }
     const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushApplicationServerKey(config.publicKey) });
-    await api('/api/push/subscribe', { method: 'POST', body: { subscription: subscription.toJSON(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dushanbe', reminderTime: '20:00' } });
+    const reminderTime = document.getElementById('bao-reminder-time')?.value || '20:00';
+    await api('/api/push/subscribe', { method: 'POST', body: { subscription: subscription.toJSON(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dushanbe', reminderTime } });
     toast(L('Ёдраскуниҳои ҳаррӯза фаъол шуданд!', 'Ежедневные напоминания включены!'), 'success');
     button.textContent = L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления');
   } catch (error) {
@@ -2676,6 +2677,15 @@ async function onClick(e) {
     if (action === 'start-level') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
     if (action === 'resume-lesson' || action === 'open-lesson') { navigate('#/lesson/' + el.dataset.id); return; }
     if (action === 'go-learn') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
+    if (action === 'save-push-time') {
+      const time = document.getElementById('bao-reminder-time')?.value || '';
+      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) { toast(L('Вақти дурустро интихоб кунед.', 'Укажите корректное время.'), 'error'); return; }
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) throw new Error('PUSH_SUBSCRIPTION_NOT_FOUND');
+      await api('/api/push/settings', { method: 'POST', body: { endpoint: subscription.endpoint, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dushanbe', reminderTime: time } });
+      toast(L('Вақти ёдрасонӣ нигоҳ дошта шуд.', 'Время напоминания сохранено.'), 'success'); return;
+    }
     if (action === 'toggle-push-reminders') { await togglePushReminders(el); return; }
     if (action === 'voice-test') { speak('你好！欢迎来到 Bao Chinese。我们一起学习中文吧。'); return; }
     if (action === 'voice-stop') { stopVoicePlayback(); return; }
