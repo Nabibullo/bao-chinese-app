@@ -802,6 +802,7 @@ function rateFlashcard(rating) { const f = state.flashcards, w = currentFlashcar
 async function screenFlashcards() { await loadFlashcardWords(); return flashcardsHTML(); }
 function flashcardsHTML() {
   const f = state.flashcards, a = currentFlashcardList(), w = currentFlashcard(), total = a.length;
+  if (f.level && Number(f.level) > 1 && !state.me?.premium && !isFree()) return '<div class="card premium-gate"><div class="gate-icon">🔒</div><h2>' + L('HSK 2–6 бо Premium дастрас мешаванд','HSK 2–6 доступны с Premium') + '</h2><a class="btn btn-primary" href="#/premium">' + L('Кушодани Premium','Открыть Premium') + ' →</a></div>';
   if (f.loading) return '<div class="card"><div class="loading"><div class="spinner"></div><div>' + L('Боргирии кортҳо…','Загрузка карточек…') + '</div></div></div>';
   if (f.error === 'PREMIUM_REQUIRED') return '<div class="card premium-gate"><div class="gate-icon">🔒</div><h2>' + L('Кортҳои HSK 2–6 бо Premium дастрас мешаванд','Карточки HSK 2–6 доступны с Premium') + '</h2><a class="btn btn-primary" href="#/premium">' + L('Кушодани Premium','Открыть Premium') + ' →</a></div>';
   if (f.error) return errorHTML(f.error);
