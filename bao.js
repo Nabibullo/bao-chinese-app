@@ -7,6 +7,7 @@ const state = {
   authMode: 'login', authError: '', authBusy: false, loginEmail: '', reset: null,
   lesson: null, curriculum: null,
   vocab: { level: '', search: '', page: 1, limit: 10, rows: [], total: 0, pages: 1, loading: false, error: null },
+  flashcards: { words: [], loaded: false, loading: false, error: '', level: '', lesson: '', index: 0, flipped: false, mode: 'all', hard: [], reviewed: 0, known: 0, showPinyin: true },
   options: null, checkoutMethod: null, checkoutConsent: false, checkoutBusy: false, checkoutError: '',
   adminTab: 'overview', adminData: null, adminLoading: false, adminMsg: null,
   adminVocabFilter: { curriculum: '3.0', level: '', search: '', page: 1 },
@@ -686,6 +687,7 @@ function shell(html, active) {
   const items = [
     { id: 'home', href: '#/home', ic: '📚', label: L('Омӯзиш', 'Обучение') },
     { id: 'vocab', href: '#/vocab', ic: '🀄', label: L('Луғат', 'Словарь') },
+    { id: 'cards', href: '#/cards', ic: '🗂️', label: L('Кортҳо', 'Карточки') },
     { id: 'premium', href: '#/premium', ic: '✦', label: 'Premium' },
     { id: 'profile', href: '#/profile', ic: '👤', label: L('Профил', 'Профиль') },
   ];
@@ -749,7 +751,7 @@ function routeParts() {
 }
 function routeName() {
   const n = routeParts().name;
-  return { learn: 'home', lesson: 'home', admin: 'admin', premium: 'premium', profile: 'profile', vocab: 'vocab', home: 'home' }[n] || 'home';
+  return { learn: 'home', lesson: 'home', admin: 'admin', premium: 'premium', profile: 'profile', vocab: 'vocab', cards: 'cards', home: 'home' }[n] || 'home';
 }
 function navigate(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 async function render(opts = {}) {
@@ -765,10 +767,11 @@ async function render(opts = {}) {
   app.innerHTML = shell(loadingHTML(), routeName());
   let html = '';
   try {
-    if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
+    if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'cards', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
     else if (r.name === 'learn') html = await screenLearn(r.arg);
     else if (r.name === 'lesson') html = await screenLesson(r.arg);
     else if (r.name === 'vocab') html = await screenVocab();
+    else if (r.name === 'cards') html = await screenFlashcards();
     else if (r.name === 'premium') html = await screenPremium();
     else if (r.name === 'profile') html = await screenProfile();
     else if (r.name === 'admin') html = await screenAdmin();
@@ -779,6 +782,42 @@ async function render(opts = {}) {
   app.innerHTML = shell(html, routeName());
   if (r.name === 'profile') refreshVoiceControls();
   if (opts.keepScroll) window.scrollTo(0, window.scrollY); else window.scrollTo(0, 0);
+}
+
+/* ---------- flashcards ---------- */
+function flashcardKey() { return 'bao_flashcards_hard_' + String(state.me?.user?.id || 'guest'); }
+function loadFlashcardHard() { try { const a = JSON.parse(localStorage.getItem(flashcardKey()) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function saveFlashcardHard() { try { localStorage.setItem(flashcardKey(), JSON.stringify(state.flashcards.hard)); } catch { /* storage unavailable */ } }
+async function loadFlashcardWords() {
+  const f = state.flashcards; if (f.loaded || f.loading) return; f.loading = true; f.error = '';
+  try { const first = await api('/api/vocabulary?' + new URLSearchParams({ curriculum: '3.0', page: '1', limit: '100' })); const rows = [...(first.words || [])], pages = Math.min(Number(first.pages) || 1, 100);
+    for (let start = 2; start <= pages; start += 8) { const jobs = []; for (let page = start; page < Math.min(start + 8, pages + 1); page++) jobs.push(api('/api/vocabulary?' + new URLSearchParams({ curriculum: '3.0', page: String(page), limit: '100' }))); const results = await Promise.all(jobs); results.forEach((r) => rows.push(...(r.words || []))); }
+    const unique = new Map(); rows.forEach((w) => unique.set(String(w.id), w)); f.words = [...unique.values()].sort((a,b) => Number(a.level)-Number(b.level) || Number(a.wordNo)-Number(b.wordNo)); f.hard = loadFlashcardHard(); f.loaded = true;
+  } catch (e) { f.error = e.status === 402 ? 'PREMIUM_REQUIRED' : errMsg(e); } finally { f.loading = false; }
+}
+function currentFlashcardList() { const f = state.flashcards; return f.words.filter((w) => (!f.level || String(w.level) === f.level) && (!f.lesson || String(Math.ceil(Number(w.wordNo || 1)/10)) === f.lesson) && (f.mode !== 'hard' || f.hard.includes(Number(w.id)))); }
+function currentFlashcard() { const a = currentFlashcardList(); if (!a.length) return null; if (state.flashcards.index >= a.length) state.flashcards.index = 0; return a[state.flashcards.index]; }
+function moveFlashcard(d) { const f = state.flashcards, a = currentFlashcardList(); if (!a.length) return; f.index = (f.index + d + a.length) % a.length; f.flipped = false; paintView(flashcardsHTML()); }
+function rateFlashcard(rating) { const f = state.flashcards, w = currentFlashcard(); if (!w) return; const id = Number(w.id); if (rating === 'hard' && !f.hard.includes(id)) f.hard.push(id); if (rating === 'known') f.hard = f.hard.filter((x) => x !== id); saveFlashcardHard(); f.reviewed++; if (rating === 'known') f.known++; f.flipped = false; f.index = 0; paintView(flashcardsHTML()); }
+async function screenFlashcards() { await loadFlashcardWords(); return flashcardsHTML(); }
+function flashcardsHTML() {
+  const f = state.flashcards, a = currentFlashcardList(), w = currentFlashcard(), total = a.length;
+  if (f.level && Number(f.level) > 1 && !state.me?.premium && !isFree()) return '<div class="card premium-gate"><div class="gate-icon">🔒</div><h2>' + L('HSK 2–6 бо Premium дастрас мешаванд','HSK 2–6 доступны с Premium') + '</h2><a class="btn btn-primary" href="#/premium">' + L('Кушодани Premium','Открыть Premium') + ' →</a></div>';
+  if (f.loading) return '<div class="card"><div class="loading"><div class="spinner"></div><div>' + L('Боргирии кортҳо…','Загрузка карточек…') + '</div></div></div>';
+  if (f.error === 'PREMIUM_REQUIRED') return '<div class="card premium-gate"><div class="gate-icon">🔒</div><h2>' + L('Кортҳои HSK 2–6 бо Premium дастрас мешаванд','Карточки HSK 2–6 доступны с Premium') + '</h2><a class="btn btn-primary" href="#/premium">' + L('Кушодани Premium','Открыть Premium') + ' →</a></div>';
+  if (f.error) return errorHTML(f.error);
+  const chips = ['', '1','2','3','4','5','6'].map((lv) => '<button class="chip ' + (f.level === lv ? 'active' : '') + '" data-action="flashcard-level" data-level="' + lv + '">' + (lv ? 'HSK ' + lv : L('Ҳама','Все')) + '</button>').join('');
+  const lessonCount = f.level ? Math.ceil(f.words.filter((x) => String(x.level) === f.level).length / 10) : 0;
+  const lessonSelect = f.level ? '<label class="flashcard-select-label">' + L('Дарс','Урок') + ' <select class="input flashcard-select" data-change="flashcard-lesson-select"><option value="">' + L('Ҳамаи дарсҳо','Все уроки') + '</option>' + Array.from({length: lessonCount}, (_,i) => '<option value="' + (i+1) + '" ' + (f.lesson === String(i+1) ? 'selected' : '') + '>' + L('Дарс','Урок') + ' ' + (i+1) + '</option>').join('') + '</select></label>' : '';
+  const ex = w?.example || {}, fallback = L('Мисол дастрас нест','Пример пока недоступен');
+  const face = !w ? '<div class="flashcard-empty"><b>' + L('Кортҳо ёфт нашуданд','Карточки не найдены') + '</b><p>' + L('Филтрро тағйир диҳед.','Измените фильтр.') + '</p></div>' :
+    '<button class="flashcard-face ' + (f.flipped ? 'is-flipped' : '') + '" data-action="flashcard-flip" type="button"><span class="flashcard-top"><span class="badge red">HSK ' + esc(w.level) + ' · ' + L('Дарс','Урок') + ' ' + Math.ceil(Number(w.wordNo || 1)/10) + '</span><span>' + L('Гардондан','Перевернуть') + '</span></span><span class="flashcard-hanzi">' + esc(w.hanzi) + '</span>' + (f.showPinyin ? '<span class="flashcard-pinyin">' + esc(w.pinyin || '') + '</span>' : '') +
+    (f.flipped ? '<span class="flashcard-answer"><b>' + L('Тарҷума','Перевод') + '</b><span>🇹🇯 ' + esc(w.tg || '—') + '</span><span>🇷🇺 ' + esc(w.ru || '—') + '</span><span>🇬🇧 ' + esc(w.en || '—') + '</span><b>' + L('Мисол','Пример') + '</b><span class="flashcard-example-zh">' + esc(ex.zh || fallback) + '</span><span>' + esc(ex.pinyin || '') + '</span><span>' + esc(ex.tg || ex.ru || ex.en || '') + '</span></span>' : '<span class="flashcard-hint">' + L('Барои дидани тарҷума пахш кунед','Нажмите, чтобы увидеть перевод') + '</span>') + '</button>';
+  return '<div class="page-head"><div><div class="eyebrow">BAO CHINESE · HSK 1–6</div><h1>' + L('Кортҳои омӯзишӣ','Карточки') + '</h1><p>' + L('Калимаҳои дарсҳо ва луғатро бо кортҳо такрор кунед.','Повторяйте слова из уроков и словаря с помощью карточек.') + '</p></div><button class="btn btn-ghost" data-action="flashcard-pinyin">Pinyin ' + (f.showPinyin ? 'ON' : 'OFF') + '</button></div>' +
+    '<section class="card flashcards-panel"><div class="row wrap between"><div class="row wrap">' + chips + '</div><div class="flashcard-filters">' + lessonSelect + '<button class="chip ' + (f.mode === 'hard' ? 'active' : '') + '" data-action="flashcard-mode" data-mode="' + (f.mode === 'hard' ? 'all' : 'hard') + '">⚑ ' + L('Мураккаб','Сложные') + '</button></div></div>' +
+    '<div class="flashcard-stats"><span>' + L('Кортҳо','Карточек') + ': <b>' + total + '</b></span><span>' + L('Такрор','Повторено') + ': <b>' + f.reviewed + '</b></span><span>' + L('Медонам','Знаю') + ': <b>' + f.known + '</b></span></div><div class="flashcard-stage">' + face + '</div>' +
+    (w ? '<div class="flashcard-controls"><button class="btn btn-ghost" data-action="flashcard-next" data-direction="-1">←</button><button class="btn btn-ghost" data-action="flashcard-speak">🔊 ' + L('Гӯш кардан','Слушать') + '</button><button class="btn btn-ghost" data-action="flashcard-next" data-direction="1">→</button></div><div class="flashcard-ratings"><button class="btn flashcard-repeat" data-action="flashcard-rate" data-rating="hard">↻ ' + L('Такрор кардан','Повторить') + '</button><button class="btn flashcard-known" data-action="flashcard-rate" data-rating="known">✓ ' + L('Медонам','Знаю') + '</button></div>' : '') +
+    '<p class="tiny muted mt-2">' + L('Калимаҳои душвор дар ҳамин браузер нигоҳ дошта мешаванд.','Сложные слова сохраняются в этом браузере.') + '</p></section>';
 }
 
 /* ---------- home ---------- */
@@ -2557,6 +2596,14 @@ async function onClick(e) {
     if (action === 'check-answer') { handleCheckAnswer(); return; }
     if (action === 'next-exercise') { await handleNextExercise(); return; }
     if (action === 'retry-lesson') { const s = state.lesson; if (s) { s.index = 0; s.answers = []; s.selected = null; s.text = ''; s.checked = null; s.result = null; s.submitting = false; paintView(lessonHTML()); window.scrollTo(0, 0); } return; }
+    if (action === 'flashcard-level') { state.flashcards.level = el.dataset.level || ''; state.flashcards.lesson = ''; state.flashcards.index = 0; state.flashcards.flipped = false; await render({ keepScroll: true }); return; }
+    if (action === 'flashcard-lesson') { state.flashcards.lesson = el.dataset.lesson || ''; state.flashcards.index = 0; state.flashcards.flipped = false; await render({ keepScroll: true }); return; }
+    if (action === 'flashcard-mode') { state.flashcards.mode = el.dataset.mode || 'all'; state.flashcards.index = 0; state.flashcards.flipped = false; paintView(flashcardsHTML()); return; }
+    if (action === 'flashcard-flip') { state.flashcards.flipped = !state.flashcards.flipped; paintView(flashcardsHTML()); return; }
+    if (action === 'flashcard-pinyin') { state.flashcards.showPinyin = !state.flashcards.showPinyin; paintView(flashcardsHTML()); return; }
+    if (action === 'flashcard-speak') { const w = currentFlashcard(); if (w) playVoice(w.hanzi, w.audioUrl || '', el); return; }
+    if (action === 'flashcard-rate') { rateFlashcard(el.dataset.rating); return; }
+    if (action === 'flashcard-next') { moveFlashcard(Number(el.dataset.direction) || 1); return; }
     if (action === 'vocab-level') { state.vocab.level = el.dataset.level || ''; state.vocab.page = 1; await render(); return; }
     if (action === 'vocab-page') { state.vocab.page = Math.max(1, Math.min(state.vocab.pages, Number(el.dataset.page) || 1)); await render(); return; }
     if (action === 'checkout') { await doCheckout(); return; }
@@ -2579,7 +2626,8 @@ async function onChange(e) {
     return;
   }
   try {
-    if (ch === 'bao-voice-select') { saveVoiceSettings({ voiceId: el.value }); toast(L('Овоз нигоҳ дошта шуд.', 'Голос сохранён.'), 'success'); }
+    if (ch === 'flashcard-lesson-select') { state.flashcards.lesson = el.value; state.flashcards.index = 0; state.flashcards.flipped = false; await render({ keepScroll: true }); }
+    else if (ch === 'bao-voice-select') { saveVoiceSettings({ voiceId: el.value }); toast(L('Овоз нигоҳ дошта шуд.', 'Голос сохранён.'), 'success'); }
     else if (ch === 'bao-voice-rate') { saveVoiceSettings({ rate: Number(el.value) }); const label = document.getElementById('bao-voice-rate-value'); if (label) label.textContent = Number(el.value).toFixed(2) + '×'; }
     else if (ch === 'admin-free-mode') { try { await api('/api/admin/settings/free-mode', { method: 'PUT', body: { enabled: el.checked } }); toast(el.checked ? L('Давраи ройгон фаъол шуд.', 'Свободный режим включён.') : L('Давраи ройгон выключен.', 'Свободный режим выключен.'), 'success'); await refreshMeQuiet(); await render({ keepScroll: true }); } catch (error) { el.checked = !el.checked; throw error; } }
     else if (ch === 'checkout-method') { state.checkoutMethod = el.value; updateCheckoutButton(); }
