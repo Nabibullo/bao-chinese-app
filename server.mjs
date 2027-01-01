@@ -336,9 +336,14 @@ route('PATCH', '/api/me', async (ctx) => {
 }, { auth: true });
 
 route('GET', '/api/notifications', async (ctx) => ({ notifications: getNotifications(ctx.user.id) }), { auth: true });
-const pushVapid = { publicKey: String(process.env.VAPID_PUBLIC_KEY || '').trim(), privateKey: String(process.env.VAPID_PRIVATE_KEY || '').trim(), subject: String(process.env.VAPID_SUBJECT || 'mailto:support@baochinese.app').trim() };
+let pushVapid = getSetting('push.vapid');
+if (!pushVapid.publicKey || !pushVapid.privateKey) {
+  const generated = webpush.generateVAPIDKeys();
+  pushVapid = { ...generated, subject: String(process.env.VAPID_SUBJECT || 'mailto:support@baochinese.app').trim() };
+  setSetting('push.vapid', pushVapid);
+}
 const pushConfigured = Boolean(pushVapid.publicKey && pushVapid.privateKey);
-if (pushConfigured) webpush.setVapidDetails(pushVapid.subject, pushVapid.publicKey, pushVapid.privateKey);
+webpush.setVapidDetails(pushVapid.subject || 'mailto:support@baochinese.app', pushVapid.publicKey, pushVapid.privateKey);
 route('GET', '/api/push/config', async () => ({ enabled: pushConfigured, publicKey: pushConfigured ? pushVapid.publicKey : '' }));
 route('POST', '/api/push/subscribe', async (ctx) => {
   if (!pushConfigured) throw new HttpError(503, 'PUSH_NOT_CONFIGURED');
@@ -958,7 +963,7 @@ async function sendDuePushReminders() {
 function startPushReminderScheduler() {
   if (pushReminderTimer) return;
   sendDuePushReminders().catch((error) => console.error('[bao] push scheduler error:', error.message));
-  pushReminderTimer = setInterval(() => sendDuePushReminders().catch((error) => console.error('[bao] push scheduler error:', error.message)), 60000);
+  pushReminderTimer = setInterval(() => sendDuePushReminders().catch((error) => console.error('[bao] push scheduler error:', error.message)), 30000);
 }
 if (!process.env.BAO_NO_LISTEN) {
   server.listen(PORT, HOST, () => {
