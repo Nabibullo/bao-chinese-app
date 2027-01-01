@@ -255,6 +255,18 @@ CREATE TABLE IF NOT EXISTS user_stats (
   daily_xp INTEGER NOT NULL DEFAULT 0,
   daily_date TEXT
 );
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  subscription_json TEXT NOT NULL,
+  timezone TEXT NOT NULL DEFAULT 'Asia/Dushanbe',
+  reminder_time TEXT NOT NULL DEFAULT '20:00',
+  last_sent_local_date TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
 CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -385,6 +397,43 @@ for (const [column, ddl] of [
   ['duration_days', 'INTEGER'], ['premium_expires_at', 'TEXT'], ['grant_id', 'INTEGER'],
 ]) {
   if (!paymentRequestCols.includes(column)) db.exec(`ALTER TABLE payment_requests ADD COLUMN ${column} ${ddl}`);
+}
+
+export function savePushSubscription(userId, subscription, timezone = 'Asia/Dushanbe', reminderTime = '20:00') {
+  const endpoint = String(subscription?.endpoint || '');
+  if (!endpoint || endpoint.length > 2048) throw new Error('INVALID_PUSH_ENDPOINT');
+  const safeTimezone = (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }); return timezone; } catch { return 'Asia/Dushanbe'; } })();
+  const safeTime = /^([01]\\d|2[0-3]):[0-5]\\d$/.test(reminderTime) ? reminderTime : '20:00';
+  db.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, subscription_json, timezone, reminder_time, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, subscription_json=excluded.subscription_json,
+    timezone=excluded.timezone, reminder_time=excluded.reminder_time, updated_at=excluded.updated_at`)
+    .run(userId, endpoint, JSON.stringify(subscription), safeTimezone, safeTime, nowIso(), nowIso());
+  return { enabled: true, timezone: safeTimezone, reminderTime: safeTime };
+}
+export function deletePushSubscriptions(userId, endpoint = null) {
+  if (endpoint) db.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').run(userId, endpoint);
+  else db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(userId);
+}
+export function getDuePushSubscriptions(now = new Date()) {
+  const rows = db.prepare('SELECT * FROM push_subscriptions').all();
+  return rows.filter((row) => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: row.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+      const values = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+      const localDate = `${values.year}-${values.month}-${values.day}`;
+      return `${values.hour}:${values.minute}` === row.reminder_time && row.last_sent_local_date !== localDate;
+    } catch { return false; }
+  }).map((row) => {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: row.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+    const values = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    return { ...row, localDate: `${values.year}-${values.month}-${values.day}` };
+  });
+}
+export function markPushReminderSent(id, localDate) {
+  db.prepare('UPDATE push_subscriptions SET last_sent_local_date = ?, updated_at = ? WHERE id = ?').run(localDate, nowIso(), id);
+}
+export function removePushSubscriptionById(id) {
+  db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(id);
 }
 
 export function audit(userId, action, entityType = null, entityId = null, meta = null, ip = null) {
