@@ -8,6 +8,7 @@ import {
   getSubscription, hasPremiumAccess, getCurriculumOverview, getLessonRow, getLessonInfo, buildLessonExercises, completeLesson,
   getGuestLessons, buildGuestLessonExercises, completeGuestLesson,
   listVocabulary, getVocabularyById, updateVocabulary, importVocabularyRows, getNotifications, markNotificationsRead, getUserStats,
+  listFlashcardReviews, saveFlashcardReview,
   adminOverview, adminPayments, adminSubscriptions, adminPayouts, upsertPayout, adminUsers, adminVocabularyCounts, adminListLessons, setLessonAccess,
   normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode, getMembership, manualPaymentConfig,
   adminStudents, adminStudentDetail, adminActivatePremium, adminDeactivatePremium, adminSetPremiumExpiry, adminExtendSubscription,
@@ -354,6 +355,18 @@ route('POST', '/api/lessons/:id/complete', async (ctx) => {
   catch (error) {
     if (error.code === 'PREMIUM_REQUIRED') throw new HttpError(402, 'PREMIUM_REQUIRED');
     if (error.code === 'LESSON_NOT_FOUND') throw new HttpError(404, 'LESSON_NOT_FOUND');
+    throw error;
+  }
+}, { auth: true });
+
+route('GET', '/api/flashcards/reviews', async (ctx) => ({ reviews: listFlashcardReviews(ctx.user.id) }), { auth: true });
+route('PUT', '/api/flashcards/reviews', async (ctx) => {
+  const reviews = ctx.body?.reviews;
+  if (!Array.isArray(reviews) || reviews.length > 500) throw new HttpError(400, 'INVALID_FLASHCARD_REVIEWS');
+  try { return { reviews: reviews.map((review) => saveFlashcardReview(ctx.user.id, review)) }; }
+  catch (error) {
+    if (error.code === 'WORD_NOT_FOUND') throw new HttpError(404, 'WORD_NOT_FOUND');
+    if (error.code === 'INVALID_FLASHCARD_REVIEW') throw new HttpError(400, 'INVALID_FLASHCARD_REVIEW');
     throw error;
   }
 }, { auth: true });
