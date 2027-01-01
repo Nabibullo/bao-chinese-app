@@ -802,9 +802,12 @@ async function loadFlashcardWords() {
     try {
       const remote = await api('/api/flashcards/reviews');
       const remoteSchedule = Object.fromEntries((remote.reviews || []).map((r) => [String(r.vocabularyId), { reps: r.reps, dueAt: r.dueAt, lastRating: r.lastRating, reviewedAt: r.reviewedAt }]));
-      const missingLocal = Object.entries(localSchedule).filter(([id]) => !remoteSchedule[id]).map(([id, r]) => ({ vocabularyId: Number(id), reps: Number(r.reps) || 0, dueAt: Number(r.dueAt) || 0, lastRating: r.lastRating, reviewedAt: Number(r.reviewedAt) || 0 })).filter((r) => Number.isSafeInteger(r.vocabularyId) && ['again','hard','good','easy'].includes(r.lastRating));
-      for (let start = 0; start < missingLocal.length; start += 500) await api('/api/flashcards/reviews', { method: 'PUT', body: { reviews: missingLocal.slice(start, start + 500) } });
-      f.schedule = { ...localSchedule, ...remoteSchedule };
+      const localChanges = Object.entries(localSchedule)
+        .filter(([id, local]) => !remoteSchedule[id] || Number(local.reviewedAt || 0) > Number(remoteSchedule[id].reviewedAt || 0))
+        .map(([id, r]) => ({ vocabularyId: Number(id), reps: Number(r.reps) || 0, dueAt: Number(r.dueAt) || 0, lastRating: r.lastRating, reviewedAt: Number(r.reviewedAt) || 0 }))
+        .filter((r) => Number.isSafeInteger(r.vocabularyId) && ['again','hard','good','easy'].includes(r.lastRating));
+      for (let start = 0; start < localChanges.length; start += 500) await api('/api/flashcards/reviews', { method: 'PUT', body: { reviews: localChanges.slice(start, start + 500) } });
+      f.schedule = { ...remoteSchedule, ...localSchedule };
     } catch {
       f.schedule = localSchedule;
       f.syncError = true;

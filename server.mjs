@@ -363,8 +363,13 @@ route('GET', '/api/flashcards/reviews', async (ctx) => ({ reviews: listFlashcard
 route('PUT', '/api/flashcards/reviews', async (ctx) => {
   const reviews = ctx.body?.reviews;
   if (!Array.isArray(reviews) || reviews.length > 500) throw new HttpError(400, 'INVALID_FLASHCARD_REVIEWS');
-  try { return { reviews: reviews.map((review) => saveFlashcardReview(ctx.user.id, review)) }; }
-  catch (error) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const saved = reviews.map((review) => saveFlashcardReview(ctx.user.id, review));
+    db.exec('COMMIT');
+    return { reviews: saved };
+  } catch (error) {
+    db.exec('ROLLBACK');
     if (error.code === 'WORD_NOT_FOUND') throw new HttpError(404, 'WORD_NOT_FOUND');
     if (error.code === 'INVALID_FLASHCARD_REVIEW') throw new HttpError(400, 'INVALID_FLASHCARD_REVIEW');
     throw error;
