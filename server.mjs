@@ -1,4 +1,5 @@
 import http from 'node:http';
+import webpush from 'web-push';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -19,6 +20,7 @@ import {
   adminLevels, adminSetLevelAccess, adminAnalytics, getOwnerTwoFactorState, startOwnerTwoFactorSetup, enableOwnerTwoFactor,
   disableOwnerTwoFactor, createLoginChallenge, verifyLoginChallenge,
   passwordResetRequestGate, createPasswordResetToken, completePasswordReset, completeOwnerRecovery, isPasswordResetEligible,
+  savePushSubscription, deletePushSubscriptions, getDuePushSubscriptions, markPushReminderSent, removePushSubscriptionById,
 } from './server/store.mjs';
 import { mailerConfig, mailerConfigured, sendPasswordResetLink, mailErrorCode } from './server/mailer.mjs';
 import {
@@ -334,6 +336,22 @@ route('PATCH', '/api/me', async (ctx) => {
 }, { auth: true });
 
 route('GET', '/api/notifications', async (ctx) => ({ notifications: getNotifications(ctx.user.id) }), { auth: true });
+const pushVapid = { publicKey: String(process.env.VAPID_PUBLIC_KEY || '').trim(), privateKey: String(process.env.VAPID_PRIVATE_KEY || '').trim(), subject: String(process.env.VAPID_SUBJECT || 'mailto:support@baochinese.app').trim() };
+const pushConfigured = Boolean(pushVapid.publicKey && pushVapid.privateKey);
+if (pushConfigured) webpush.setVapidDetails(pushVapid.subject, pushVapid.publicKey, pushVapid.privateKey);
+route('GET', '/api/push/config', async () => ({ enabled: pushConfigured, publicKey: pushConfigured ? pushVapid.publicKey : '' }));
+route('POST', '/api/push/subscribe', async (ctx) => {
+  if (!pushConfigured) throw new HttpError(503, 'PUSH_NOT_CONFIGURED');
+  const subscription = ctx.body?.subscription;
+  if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw new HttpError(400, 'INVALID_PUSH_SUBSCRIPTION');
+  const saved = savePushSubscription(ctx.user.id, subscription, String(ctx.body?.timezone || 'Asia/Dushanbe'), String(ctx.body?.reminderTime || '20:00'));
+  return { ok: true, ...saved };
+}, { auth: true });
+route('POST', '/api/push/unsubscribe', async (ctx) => {
+  deletePushSubscriptions(ctx.user.id, String(ctx.body?.endpoint || '') || null);
+  return { ok: true };
+}, { auth: true });
+
 route('POST', '/api/notifications/read', async (ctx) => { markNotificationsRead(ctx.user.id); return { ok: true }; }, { auth: true });
 
 /* --- public guest trial: exactly the first three published HSK 1 lessons --- */
@@ -919,10 +937,34 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+let pushReminderTimer = null;
+async function sendDuePushReminders() {
+  if (!pushConfigured) return;
+  for (const row of getDuePushSubscriptions()) {
+    try {
+      await webpush.sendNotification(JSON.parse(row.subscription_json), JSON.stringify({
+        title: 'Bao Chinese — пора учиться! 🐼',
+        body: 'Не забудь про китайский. Продолжи свой урок и укрепи знания сегодня.',
+        url: '/#/home',
+        tag: 'bao-daily-learning',
+      }), { TTL: 3600 });
+      markPushReminderSent(row.id, row.localDate);
+    } catch (error) {
+      if (error.statusCode === 404 || error.statusCode === 410) removePushSubscriptionById(row.id);
+      else console.error('[bao] push reminder failed:', error.message);
+    }
+  }
+}
+function startPushReminderScheduler() {
+  if (pushReminderTimer) return;
+  sendDuePushReminders().catch((error) => console.error('[bao] push scheduler error:', error.message));
+  pushReminderTimer = setInterval(() => sendDuePushReminders().catch((error) => console.error('[bao] push scheduler error:', error.message)), 60000);
+}
 if (!process.env.BAO_NO_LISTEN) {
   server.listen(PORT, HOST, () => {
     console.log(`[bao] BAO CHINESE server on http://${HOST}:${PORT}`);
     startScheduler(Number(process.env.BAO_SCHEDULER_MINUTES) || 15);
+    startPushReminderScheduler();
   });
 }
 export { server, HttpError };
