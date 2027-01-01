@@ -311,6 +311,19 @@ route('POST', '/api/auth/reset-password', async (ctx) => {
 });
 
 route('GET', '/api/me', async (ctx) => mePayload(ctx.user), { auth: true });
+route('GET', '/api/profile/progress', async (ctx) => {
+  const userId = ctx.user.id;
+  const totalLessons = db.prepare('SELECT COUNT(*) AS n FROM lessons WHERE is_published = 1').get().n;
+  const completedLessons = db.prepare('SELECT COUNT(*) AS n FROM lesson_progress WHERE user_id = ? AND completed_at IS NOT NULL').get(userId).n;
+  const inProgress = db.prepare(`SELECT d.lesson_id AS lessonId, l.level, l.lesson_no AS lessonNo, l.title_ru, l.title_tg, d.updated_at AS updatedAt
+    FROM lesson_drafts d JOIN lessons l ON l.id = d.lesson_id
+    WHERE d.user_id = ? AND l.is_published = 1
+    ORDER BY d.updated_at DESC LIMIT 100`).all(userId).map((r) => ({ lessonId: r.lessonId, level: r.level, lessonNo: r.lessonNo, title: { ru: r.title_ru, tg: r.title_tg }, updatedAt: r.updatedAt }));
+  const recent = db.prepare(`SELECT lp.lesson_id AS lessonId, l.level, l.lesson_no AS lessonNo, l.title_ru, l.title_tg, lp.completed_at AS completedAt, lp.updated_at AS updatedAt
+    FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id
+    WHERE lp.user_id = ? ORDER BY lp.updated_at DESC LIMIT 12`).all(userId).map((r) => ({ lessonId: r.lessonId, level: r.level, lessonNo: r.lessonNo, title: { ru: r.title_ru, tg: r.title_tg }, completed: Boolean(r.completedAt), completedAt: r.completedAt, updatedAt: r.updatedAt }));
+  return { totalLessons, completedLessons, inProgressCount: inProgress.length, inProgress, recent };
+}, { auth: true });
 route('PATCH', '/api/me', async (ctx) => {
   const result = updateUser(ctx.user.id, ctx.body || {});
   if (result?.error === 'BAD_CURRENT_PASSWORD') throw new HttpError(400, 'BAD_CURRENT_PASSWORD');

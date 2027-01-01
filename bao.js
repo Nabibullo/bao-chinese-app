@@ -1406,51 +1406,54 @@ function premiumHTML(opts, me, requests = []) {
 async function screenProfile() {
   const me = await refreshMe();
   if (!me) throw Object.assign(new Error('UNAUTHENTICATED'), { code: 'UNAUTHENTICATED' });
+  const progress = await api('/api/profile/progress');
   const u = me.user; const initial = (u.name || 'B').trim().charAt(0).toUpperCase() || 'B';
   const icons = { payment_ok: '✅', payment_failed: '⚠️', canceled: '🗓', expired: '⌛', refunded: '↩️' };
   const notifs = (me.notifications || []).length
     ? me.notifications.map((n) => `<div class="notif"><div class="n-ic">${icons[n.type] || '🔔'}</div><div class="grow"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><span class="n-time">${timeAgo(n.createdAt)}</span></div></div>`).join('')
     : `<div class="empty">${L('Огоҳиномаҳо ҳоло нестанд.', 'Уведомлений пока нет.')}</div>`;
+  const percent = progress.totalLessons ? Math.round(progress.completedLessons / progress.totalLessons * 100) : 0;
+  const recent = (progress.recent || []).map((item) => `<div class="row between wrap" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${esc(item.title?.[state.lang] || item.title?.ru || item.title?.tg || L('Дарс', 'Урок'))}</b><div class="tiny muted">HSK ${esc(item.level)} · ${L('Урок', 'Урок')} ${esc(item.lessonNo)}</div></div><span class="badge ${item.completed ? 'green' : 'amber'}">${item.completed ? L('Завершён', 'Завершён') : L('В процессе', 'В процессе')}</span></div>`).join('');
+  const drafts = (progress.inProgress || []).map((item) => `<div class="row between wrap" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${esc(item.title?.[state.lang] || item.title?.ru || item.title?.tg || L('Дарс', 'Урок'))}</b><div class="tiny muted">HSK ${esc(item.level)} · ${L('Урок', 'Урок')} ${esc(item.lessonNo)}</div></div><a class="btn btn-primary btn-sm" href="#/lesson/${encodeURIComponent(item.lessonId)}">${L('Идома додан', 'Продолжить')}</a></div>`).join('');
   return `<div class="page-head"><div><div class="eyebrow">BAO CHINESE</div><h1>${L('Профил', 'Профиль')}</h1><p>${L('Ҳисоб, омӯзиш ва обунаи шумо.', 'Ваш аккаунт, обучение и подписка.')}</p></div></div>
     <div class="profile-grid">
       <div class="stack gap-lg">
         <div class="card">
-          <div class="profile-head"><div class="avatar lg ${me.isAdmin ? 'admin' : ''}">${esc(initial)}</div><div class="grow"><h3 style="font-family:var(--display);font-size:17px">${esc(u.name)}</h3><div class="small muted">${esc(u.email)}</div>          <div class="row mt-1" style="gap:6px">${me.isAdmin ? `<span class="badge dark">${L('Администратор', 'Администратор')}</span>` : `<span class="badge">${L('Донишҷӯ', 'Студент')}</span>`}${me.freeMode ? `<span class="badge free-badge">🎁 ${L('Ройгон: HSK 1–6', 'Бесплатно: HSK 1–6')}</span>` : statusBadge(me.subscription.status)}</div></div></div>
+          <div class="profile-head"><div class="avatar lg ${me.isAdmin ? 'admin' : ''}">${esc(initial)}</div><div class="grow"><h3 style="font-family:var(--display);font-size:17px">${esc(u.name)}</h3><div class="small muted">${esc(u.email)}</div><div class="row mt-1" style="gap:6px">${me.isAdmin ? `<span class="badge dark">${L('Администратор', 'Администратор')}</span>` : `<span class="badge">${L('Донишҷӯ', 'Студент')}</span>`}${me.freeMode ? `<span class="badge free-badge">🎁 ${L('Ройгон: HSK 1–6', 'Бесплатно: HSK 1–6')}</span>` : statusBadge(me.subscription.status)}</div></div></div>
           <div class="grid-3" style="gap:8px;margin-top:12px"><div class="kpi" style="box-shadow:none"><div class="k-label">XP</div><div class="k-value">${me.stats.xp}</div></div><div class="kpi" style="box-shadow:none"><div class="k-label">${L('Рӯзҳо', 'Серия')}</div><div class="k-value">${me.stats.streak}</div></div><div class="kpi" style="box-shadow:none"><div class="k-label">${L('Имрӯз', 'Сегодня')}</div><div class="k-value">${me.stats.dailyXp}</div></div></div>
           <div class="tiny muted mt-2">${L('Ба ҳисоб аз', 'В аккаунте с')} ${fmtDate(u.createdAt)}</div>
         </div>
+        <div class="card"><div class="card-title"><h3>📈 ${L('Прогресс обучения', 'Прогресс обучения')}</h3><b>${percent}%</b></div>
+          <div style="height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0"><div style="height:100%;width:${percent}%;background:var(--primary);border-radius:99px"></div></div>
+          <div class="grid-3" style="gap:8px"><div class="kpi" style="box-shadow:none"><div class="k-label">${L('Всего уроков', 'Всего уроков')}</div><div class="k-value">${progress.totalLessons}</div></div><div class="kpi" style="box-shadow:none"><div class="k-label">${L('Завершено', 'Завершено')}</div><div class="k-value">${progress.completedLessons}</div></div><div class="kpi" style="box-shadow:none"><div class="k-label">${L('В процессе', 'В процессе')}</div><div class="k-value">${progress.inProgressCount}</div></div></div>
+        </div>
+        <div class="card"><div class="card-title"><h3>📖 ${L('Незавершённые уроки', 'Незавершённые уроки')}</h3></div>${drafts || `<div class="empty">${L('Шумо ҳоло дарси нотамом надоред.', 'У вас пока нет незавершённых уроков.')}</div>`}</div>
         <div class="card"><div class="card-title"><h3>${L('Маълумоти шахсӣ', 'Личные данные')}</h3></div>
           <form id="profile-form" class="stack">
             <div class="field"><label for="profile-name">${L('Ном', 'Имя')}</label><input class="input" id="profile-name" name="name" value="${esc(u.name)}" maxlength="60" required></div>
-            <div class="field"><label for="profile-email">${L('Почтаи электронӣ', 'Email')}</label><input class="input" id="profile-email" value="${esc(u.email)}" disabled></div>
+            <div class="field"><label for="profile-email">Email</label><input class="input" id="profile-email" value="${esc(u.email)}" disabled></div>
             <div class="field"><label for="profile-lang">${L('Забони интерфейс', 'Язык интерфейса')}</label><select class="input" id="profile-lang" name="preferredLang"><option value="tg" ${u.preferredLang === 'tg' ? 'selected' : ''}>Тоҷикӣ</option><option value="ru" ${u.preferredLang === 'ru' ? 'selected' : ''}>Русский</option></select></div>
             <div><button class="btn btn-dark" type="submit">${L('Нигоҳ доштан', 'Сохранить')}</button></div>
           </form>
         </div>
-        <div class="card voice-settings-card">
-          <div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
-          <p class="small soft mb-2">${L('Овози мувофиқро аз овозҳои дар телефон ё браузери шумо мавҷудбуда интихоб кунед.', 'Выберите подходящий голос из тех, которые доступны на вашем телефоне или в браузере.')}</p>
+        <div class="card voice-settings-card"><div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
+          <p class="small soft mb-2">${L('Овози мувофиқро аз овозҳои дар телефон ё браузери шумо мавҷудбуда интихоб кунед.', 'Выберите подходящий голос из голосов, доступных на телефоне или в браузере.')}</p>
           <div class="field"><label for="bao-voice-select">${L('Овози чинӣ', 'Китайский голос')}</label><select class="input" id="bao-voice-select" data-change="bao-voice-select"><option value="">Автоматӣ</option></select></div>
-          <div class="field mt-2"><label for="bao-voice-rate">${L('Суръати талаффуз', 'Скорость произношения')} <b id="bao-voice-rate-value">${getVoiceSettings().rate.toFixed(2)}×</b></label><input class="voice-rate" id="bao-voice-rate" data-change="bao-voice-rate" type="range" min="0.6" max="1.2" step="0.05" value="${getVoiceSettings().rate}"><div class="row between tiny muted"><span>0.6× · ${L('Оҳиста', 'Медленно')}</span><span>1.2× · ${L('Тез', 'Быстро')}</span></div></div>
+          <div class="field mt-2"><label for="bao-voice-rate">${L('Суръати талаффуз', 'Скорость произношения')} <b id="bao-voice-rate-value">${getVoiceSettings().rate.toFixed(2)}×</b></label><input class="voice-rate" id="bao-voice-rate" data-change="bao-voice-rate" type="range" min="0.6" max="1.2" step="0.05" value="${getVoiceSettings().rate}"></div>
           <div class="row wrap mt-3"><button class="btn btn-primary" type="button" data-action="voice-test">▶ ${L('Санҷидани овоз', 'Проверить голос')}</button><button class="btn btn-ghost" type="button" data-action="voice-stop">■ ${L('Қатъ кардан', 'Остановить')}</button></div>
           <p class="tiny muted mt-2" id="bao-voice-note">${L('Рӯйхати овозҳо бор карда мешавад…', 'Загружаем доступные голоса…')}</p>
-          <p class="tiny muted">${L('Эзоҳ: рӯйхати овозҳо аз дастгоҳ ва браузер вобаста аст. Ин танзимот барои ин дастгоҳ нигоҳ дошта мешавад.', 'Важно: набор голосов зависит от устройства и браузера. Настройки сохраняются на этом устройстве.')}</p>
         </div>
-        <div class="card"><div class="card-title"><h3>${L('Иваз кардани рамз', 'Смена пароля')}</h3></div>
-          <form id="password-form" class="stack">
-            <div class="field"><label for="pw-current">${L('Рамзи кунунӣ', 'Текущий пароль')}</label><input class="input" id="pw-current" name="currentPassword" type="password" autocomplete="current-password" required></div>
-            <div class="field"><label for="pw-new">${L('Рамзи нав (ҳадди ақал 8 аломат)', 'Новый пароль (минимум 8 символов)')}</label><input class="input" id="pw-new" name="newPassword" type="password" autocomplete="new-password" minlength="8" required></div>
-            <div><button class="btn btn-ghost" type="submit">${L('Иваз кардани рамз', 'Изменить пароль')}</button></div>
-          </form>
-        </div>
+        <div class="card"><div class="card-title"><h3>${L('Иваз кардани рамз', 'Смена пароля')}</h3></div><form id="password-form" class="stack">
+          <div class="field"><label for="pw-current">${L('Рамзи кунунӣ', 'Текущий пароль')}</label><input class="input" id="pw-current" name="currentPassword" type="password" autocomplete="current-password" required></div>
+          <div class="field"><label for="pw-new">${L('Рамзи нав (ҳадди ақал 8 аломат)', 'Новый пароль (минимум 8 символов)')}</label><input class="input" id="pw-new" name="newPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+          <div><button class="btn btn-ghost" type="submit">${L('Иваз кардани рамз', 'Изменить пароль')}</button></div></form></div>
       </div>
-      <div class="stack gap-lg">
-        ${membershipCardHTML(me)}
+      <div class="stack gap-lg">${membershipCardHTML(me)}
+        <div class="card"><div class="card-title"><h3>${L('Последняя учебная активность', 'Последняя учебная активность')}</h3></div>${recent || `<div class="empty">${L('Фаъолияти омӯзишӣ ҳоло нест.', 'Учебной активности пока нет.')}</div>`}</div>
         <div class="card"><div class="card-title"><h3>${L('Огоҳиномаҳо', 'Уведомления')}</h3>${(me.notifications || []).some((n) => !n.readAt) ? `<button class="btn btn-ghost btn-sm" data-action="read-notifications">${L('Хондам', 'Прочитано')}</button>` : ''}</div>${notifs}</div>
         <button class="btn btn-danger btn-block" data-action="logout">${L('Баромад аз ҳисоб', 'Выйти из аккаунта')}</button>
       </div>
-    </div>
-    ${ceoContactHTML(me.manualPayment, u.email)}`;
+    </div>${ceoContactHTML(me.manualPayment, u.email)}`;
 }
 
 /* ---------- admin ---------- */
