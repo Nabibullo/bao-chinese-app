@@ -1175,6 +1175,14 @@ export function deleteLessonDraft(userId, lessonId) {
   db.prepare('DELETE FROM lesson_drafts WHERE user_id = ? AND lesson_id = ?').run(Number(userId), Number(lessonId));
   return { ok: true };
 }
+export function getActiveLessonDraft(userId) {
+  const row = db.prepare(`SELECT d.lesson_id, d.draft_json, d.updated_at, l.level, l.lesson_no, l.title_ru, l.title_tg
+    FROM lesson_drafts d JOIN lessons l ON l.id = d.lesson_id
+    WHERE d.user_id = ? AND l.is_published = 1 ORDER BY d.updated_at DESC LIMIT 1`).get(Number(userId));
+  if (!row) return null;
+  let draft = {}; try { draft = JSON.parse(row.draft_json); } catch { return null; }
+  return { lessonId: row.lesson_id, level: row.level, lessonNo: row.lesson_no, title: { ru: row.title_ru, tg: row.title_tg }, index: Number(draft.index) || 0, updatedAt: row.updated_at };
+}
 
 export function completeLesson(user, lessonId, answers, lang = 'tg') {
   lessonId = Number(lessonId);
