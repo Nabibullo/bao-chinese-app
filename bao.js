@@ -1448,7 +1448,7 @@ async function screenProfile() {
         <div class="card"><div class="card-title"><h3>🔔 ${L('Ёдрасонии ҳаррӯза', 'Ежедневные напоминания')}</h3><span class="pill">Bao Reminder</span></div>
           <p class="small soft mb-2">${L('Бао ҳар рӯз дар вақти интихобшуда ба шумо хотиррасон мекунад, ки омӯзиши забони чиниро идома диҳед.', 'Bao будет каждый день напоминать продолжить изучение китайского языка.')}</p>
           <div class="field"><label for="bao-reminder-time">${L('Вақти ёдрасонӣ', 'Время напоминания')}</label><input class="input" id="bao-reminder-time" type="time" value="${esc(pushSettings.reminderTime || '20:00')}" ${pushSubscribed ? '' : 'disabled'}></div>
-          <div class="row wrap"><button class="btn btn-primary" type="button" data-action="toggle-push-reminders">${pushSubscribed ? L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления') : L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления')}</button>${pushSubscribed ? '<button class="btn btn-ghost" type="button" data-action="save-push-time">${L('Сохранить время', 'Сохранить время')}</button>' : ''}</div>
+          <div class="row wrap"><button class="btn btn-primary" type="button" data-action="toggle-push-reminders">${pushSubscribed ? L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления') : L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления')}</button>${pushSubscribed ? `<button class="btn btn-ghost" type="button" data-action="save-push-time">${L('Сохранить время', 'Save time')}</button>` : ''}</div>
           <p class="tiny muted mt-2">${L('Вақт аз рӯи минтақаи вақти дастгоҳи шумо ҳисоб мешавад.', 'Время рассчитывается по часовому поясу вашего устройства.')}</p>
         </div>
         <div class="card voice-settings-card"><div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
@@ -2680,15 +2680,6 @@ async function onClick(e) {
     if (action === 'save-push-time') {
       const time = document.getElementById('bao-reminder-time')?.value || '';
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) { toast(L('Вақти дурустро интихоб кунед.', 'Укажите корректное время.'), 'error'); return; }
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
-      if (!subscription) throw new Error('PUSH_SUBSCRIPTION_NOT_FOUND');
-      await api('/api/push/settings', { method: 'POST', body: { endpoint: subscription.endpoint, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dushanbe', reminderTime: time } });
-      toast(L('Вақти ёдрасонӣ нигоҳ дошта шуд.', 'Время напоминания сохранено.'), 'success'); return;
-    }
-    if (action === 'save-push-time') {
-      const time = document.getElementById('bao-reminder-time')?.value || '';
-      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) { toast(L('Вақти дурустро интихоб кунед.', 'Укажите корректное время.'), 'error'); return; }
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       if (!subscription) throw new Error('PUSH_SUBSCRIPTION_NOT_FOUND');
