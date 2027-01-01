@@ -1092,7 +1092,7 @@ export function getCurriculumOverview(user) {
   const cur = '3.0';
   const levels = [];
   for (let level = 1; level <= 6; level++) {
-    const lessonRows = db.prepare(`SELECT l.*, lp.completed_at, lp.best_score FROM lessons l LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ? WHERE l.curriculum = ? AND l.level = ? AND l.is_published = 1 ORDER BY l.lesson_no`).all(user ? user.id : -1, cur, level);
+    const lessonRows = db.prepare(`SELECT l.*, lp.completed_at, lp.best_score, ld.updated_at AS draft_updated_at FROM lessons l LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ? LEFT JOIN lesson_drafts ld ON ld.lesson_id = l.id AND ld.user_id = ? WHERE l.curriculum = ? AND l.level = ? AND l.is_published = 1 ORDER BY l.lesson_no`).all(user ? user.id : -1, user ? user.id : -1, cur, level);
     const wordCount = db.prepare('SELECT COUNT(*) AS n FROM vocabulary WHERE curriculum = ? AND level = ?').get(cur, level).n;
     const done = lessonRows.filter((l) => l.completed_at).length;
     levels.push({
@@ -1102,7 +1102,7 @@ export function getCurriculumOverview(user) {
         const locked = Boolean(l.is_premium) && !premium;
         return {
           id: l.id, lessonNo: l.lesson_no, unitNo: l.unit_no, title: { tg: l.title_tg, ru: l.title_ru }, isPremium: Boolean(l.is_premium),
-          locked, completed: Boolean(l.completed_at), bestScore: l.best_score || 0,
+          locked, completed: Boolean(l.completed_at), inProgress: Boolean(l.draft_updated_at) && !l.completed_at, bestScore: l.best_score || 0,
           wordCount: db.prepare('SELECT COUNT(*) AS n FROM lesson_words WHERE lesson_id = ?').get(l.id).n,
           firstWords: locked ? [] : db.prepare('SELECT v.hanzi, v.pinyin FROM lesson_words lw JOIN vocabulary v ON v.id = lw.vocabulary_id WHERE lw.lesson_id = ? ORDER BY lw.position LIMIT 3').all(l.id),
         };
