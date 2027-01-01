@@ -290,9 +290,18 @@ function saveVoiceSettings(patch) {
   return next;
 }
 function voiceKey(voice) { return [voice.voiceURI || '', voice.lang || '', voice.name || ''].join('|'); }
+const VOICE_STYLES = {
+  natural: { rate: 0.9, pitch: 1 },
+  teacher: { rate: 0.7, pitch: 1 },
+  bright: { rate: 1.0, pitch: 1.2 },
+  calm: { rate: 0.8, pitch: 0.85 },
+};
+function voiceStyleId(settings = getVoiceSettings()) {
+  return Object.keys(VOICE_STYLES).find((id) => Math.abs(settings.rate - VOICE_STYLES[id].rate) < 0.015 && Math.abs(settings.pitch - VOICE_STYLES[id].pitch) < 0.015) || 'custom';
+}
 function chineseVoices() {
   if (!('speechSynthesis' in window)) return [];
-  return window.speechSynthesis.getVoices().filter((voice) => /^zh-(CN|SG|Hans)(-|$)/i.test(voice.lang || '') || /Mandarin|普通话/i.test(voice.name || ''));
+  return window.speechSynthesis.getVoices().filter((voice) => /^zh(-|$)/i.test(voice.lang || '') || /^yue(-|$)/i.test(voice.lang || '') || /Chinese|Mandarin|普通话|粤语/i.test(voice.name || ''));
 }
 function bestChineseVoice(voices) {
   const settings = getVoiceSettings();
@@ -1454,6 +1463,13 @@ async function screenProfile() {
         <div class="card voice-settings-card"><div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
           <p class="small soft mb-2">${L('Овози мувофиқро аз овозҳои дар телефон ё браузери шумо мавҷудбуда интихоб кунед.', 'Выберите подходящий голос из голосов, доступных на телефоне или в браузере.')}</p>
           <div class="field"><label for="bao-voice-select">${L('Овози чинӣ', 'Китайский голос')}</label><select class="input" id="bao-voice-select" data-change="bao-voice-select"><option value="">Автоматӣ</option></select></div>
+          <div class="field mt-2"><label for="bao-voice-style">${L('Услуби овоз', 'Стиль голоса')}</label><select class="input" id="bao-voice-style" data-change="bao-voice-style">
+            <option value="natural" ${voiceStyleId() === 'natural' ? 'selected' : ''}>${L('Табиӣ', 'Естественный')}</option>
+            <option value="teacher" ${voiceStyleId() === 'teacher' ? 'selected' : ''}>${L('Омӯзгор — оҳиста ва равшан', 'Учитель — медленно и чётко')}</option>
+            <option value="bright" ${voiceStyleId() === 'bright' ? 'selected' : ''}>${L('Шод ва зинда', 'Бодрый и выразительный')}</option>
+            <option value="calm" ${voiceStyleId() === 'calm' ? 'selected' : ''}>${L('Ором ва нарм', 'Спокойный и мягкий')}</option>
+            <option value="custom" ${voiceStyleId() === 'custom' ? 'selected' : ''}>${L('Фармоишӣ', 'Пользовательский')}</option>
+          </select></div>
           <div class="field mt-2"><label for="bao-voice-rate">${L('Суръати талаффуз', 'Скорость произношения')} <b id="bao-voice-rate-value">${getVoiceSettings().rate.toFixed(2)}×</b></label><input class="voice-rate" id="bao-voice-rate" data-change="bao-voice-rate" type="range" min="0.6" max="1.2" step="0.05" value="${getVoiceSettings().rate}"></div>
           <div class="row wrap mt-3"><button class="btn btn-primary" type="button" data-action="voice-test">▶ ${L('Санҷидани овоз', 'Проверить голос')}</button><button class="btn btn-ghost" type="button" data-action="voice-stop">■ ${L('Қатъ кардан', 'Остановить')}</button></div>
           <p class="tiny muted mt-2" id="bao-voice-note">${L('Рӯйхати овозҳо бор карда мешавад…', 'Загружаем доступные голоса…')}</p>
@@ -2728,7 +2744,23 @@ async function onChange(e) {
   try {
     if (ch === 'flashcard-lesson-select') { state.flashcards.lesson = el.value; state.flashcards.index = 0; state.flashcards.flipped = false; await render({ keepScroll: true }); }
     else if (ch === 'bao-voice-select') { saveVoiceSettings({ voiceId: el.value }); toast(L('Овоз нигоҳ дошта шуд.', 'Голос сохранён.'), 'success'); }
-    else if (ch === 'bao-voice-rate') { saveVoiceSettings({ rate: Number(el.value) }); const label = document.getElementById('bao-voice-rate-value'); if (label) label.textContent = Number(el.value).toFixed(2) + '×'; }
+    else if (ch === 'bao-voice-style') {
+      const preset = VOICE_STYLES[el.value];
+      if (preset) {
+        saveVoiceSettings(preset);
+        const slider = document.getElementById('bao-voice-rate');
+        const label = document.getElementById('bao-voice-rate-value');
+        if (slider) slider.value = preset.rate;
+        if (label) label.textContent = preset.rate.toFixed(2) + '×';
+      }
+    }
+    else if (ch === 'bao-voice-rate') {
+      saveVoiceSettings({ rate: Number(el.value) });
+      const label = document.getElementById('bao-voice-rate-value');
+      if (label) label.textContent = Number(el.value).toFixed(2) + '×';
+      const style = document.getElementById('bao-voice-style');
+      if (style) style.value = 'custom';
+    }
     else if (ch === 'admin-free-mode') { try { await api('/api/admin/settings/free-mode', { method: 'PUT', body: { enabled: el.checked } }); toast(el.checked ? L('Давраи ройгон фаъол шуд.', 'Свободный режим включён.') : L('Давраи ройгон выключен.', 'Свободный режим выключен.'), 'success'); await refreshMeQuiet(); await render({ keepScroll: true }); } catch (error) { el.checked = !el.checked; throw error; } }
     else if (ch === 'checkout-method') { state.checkoutMethod = el.value; updateCheckoutButton(); }
     else if (ch === 'checkout-consent') { state.checkoutConsent = el.checked; updateCheckoutButton(); }
