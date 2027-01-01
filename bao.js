@@ -2679,6 +2679,15 @@ async function onClick(e) {
     if (action === 'go-learn') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
     if (action === 'save-push-time') {
       const time = document.getElementById('bao-reminder-time')?.value || '';
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) { toast(L('Вақти дурустро интихоб кунед.', 'Укажите корректное время.'), 'error'); return; }
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) throw new Error('PUSH_SUBSCRIPTION_NOT_FOUND');
+      await api('/api/push/settings', { method: 'POST', body: { endpoint: subscription.endpoint, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dushanbe', reminderTime: time } });
+      toast(L('Вақти ёдрасонӣ нигоҳ дошта шуд.', 'Время напоминания сохранено.'), 'success'); return;
+    }
+    if (action === 'save-push-time') {
+      const time = document.getElementById('bao-reminder-time')?.value || '';
       if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) { toast(L('Вақти дурустро интихоб кунед.', 'Укажите корректное время.'), 'error'); return; }
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
