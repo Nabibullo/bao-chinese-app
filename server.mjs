@@ -312,6 +312,72 @@ route('POST', '/api/auth/reset-password', async (ctx) => {
   return { ok: true, message: 'Password changed. Please log in with your new password.' };
 });
 
+
+/* --- Microsoft Azure Speech: server-side credentials only --- */
+const azureSpeechKey = String(process.env.AZURE_SPEECH_KEY || '').trim();
+const azureSpeechRegion = String(process.env.AZURE_SPEECH_REGION || '').trim().toLowerCase();
+const azureSpeechConfigured = Boolean(azureSpeechKey && /^[a-z0-9-]+$/.test(azureSpeechRegion));
+let azureVoiceCache = { at: 0, voices: [] };
+function xmlEscape(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+route('GET', '/api/tts/voices', async () => {
+  if (!azureSpeechConfigured) throw new HttpError(503, 'TTS_NOT_CONFIGURED');
+  if (Date.now() - azureVoiceCache.at < 60 * 60 * 1000 && azureVoiceCache.voices.length) return { enabled: true, voices: azureVoiceCache.voices };
+  let response;
+  try {
+    response = await fetch(`https://${azureSpeechRegion}.tts.speech.microsoft.com/cognitiveservices/voices/list`, {
+      headers: { 'Ocp-Apim-Subscription-Key': azureSpeechKey, Accept: 'application/json' },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch { throw new HttpError(502, 'TTS_PROVIDER_UNAVAILABLE'); }
+  if (!response.ok) throw new HttpError(response.status === 401 ? 503 : 502, response.status === 401 ? 'TTS_CONFIGURATION_INVALID' : 'TTS_PROVIDER_ERROR');
+  const rows = await response.json();
+  const voices = (Array.isArray(rows) ? rows : []).filter((v) => /^(zh-CN|zh-TW|zh-HK)$/i.test(String(v.Locale || '')))
+    .map((v) => ({
+      id: String(v.ShortName || ''),
+      name: String(v.LocalName || v.DisplayName || v.ShortName || ''),
+      locale: String(v.Locale || ''),
+      gender: String(v.Gender || ''),
+      styles: Array.isArray(v.StyleList) ? v.StyleList : [],
+    })).filter((v) => /^[A-Za-z0-9:-]{3,100}$/.test(v.id));
+  azureVoiceCache = { at: Date.now(), voices };
+  return { enabled: true, voices };
+});
+route('POST', '/api/tts/synthesize', async (ctx) => {
+  if (!azureSpeechConfigured) throw new HttpError(503, 'TTS_NOT_CONFIGURED');
+  rateLimit(`tts:${ctx.ip}`, 40, 60 * 1000);
+  const text = String(ctx.body?.text || '').trim();
+  const voice = String(ctx.body?.voice || 'zh-CN-XiaoxiaoNeural');
+  const rate = Number(ctx.body?.rate);
+  const pitch = Number(ctx.body?.pitch);
+  if (!text || text.length > 600) throw new HttpError(400, 'TTS_INVALID_TEXT');
+  if (!/^[A-Za-z0-9:-]{3,100}$/.test(voice) || !/^(zh-CN|zh-TW|zh-HK)-/i.test(voice)) throw new HttpError(400, 'TTS_INVALID_VOICE');
+  const safeRate = Number.isFinite(rate) ? Math.min(1.2, Math.max(0.6, rate)) : 0.9;
+  const safePitch = Number.isFinite(pitch) ? Math.min(1.3, Math.max(0.7, pitch)) : 1;
+  const locale = voice.slice(0, 5);
+  const ssml = `<speak version="1.0" xml:lang="${locale}"><voice name="${voice}"><prosody rate="${Math.round((safeRate - 1) * 100)}%" pitch="${Math.round((safePitch - 1) * 100)}%">${xmlEscape(text)}</prosody></voice></speak>`;
+  let response;
+  try {
+    response = await fetch(`https://${azureSpeechRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': azureSpeechKey,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        'User-Agent': 'BaoChinese',
+      },
+      body: ssml,
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch { throw new HttpError(502, 'TTS_PROVIDER_UNAVAILABLE'); }
+  if (!response.ok) throw new HttpError(response.status === 401 ? 503 : response.status === 429 ? 429 : 502, response.status === 401 ? 'TTS_CONFIGURATION_INVALID' : response.status === 429 ? 'RATE_LIMITED' : 'TTS_PROVIDER_ERROR');
+  const audio = Buffer.from(await response.arrayBuffer());
+  if (!audio.length || audio.length > 8 * 1024 * 1024) throw new HttpError(502, 'TTS_INVALID_AUDIO');
+  sendRaw(ctx.res, 200, audio, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'private, max-age=300' });
+  return null;
+});
+
 route('GET', '/api/me', async (ctx) => mePayload(ctx.user), { auth: true });
 route('GET', '/api/profile/progress', async (ctx) => {
   const userId = ctx.user.id;
