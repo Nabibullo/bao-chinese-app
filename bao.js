@@ -944,7 +944,7 @@ async function screenLearn(arg) {
   const lessons = lv.lessons;
   const done = lv.completedLessons;
   const cards = lessons.map((ls) => {
-    const badge = ls.completed ? `<span class="badge green">✓ ${ls.bestScore}%</span>` : ls.locked ? `<span class="badge gold">🔒 Premium</span>` : `<span class="badge red">▶ ${L('Оғоз', 'Старт')}</span>`;
+    const badge = ls.completed ? `<span class="badge green">✓ ${ls.bestScore}%</span>` : ls.locked ? `<span class="badge gold">🔒 Premium</span>` : ls.inProgress ? `<span class="badge amber">◷ ${L('Дар ҷараён', 'В процессе')}</span>` : `<span class="badge red">▶ ${L('Оғоз', 'Старт')}</span>`;
     const preview = (ls.firstWords || []).map((w) => `<span><b>${esc(w.hanzi)}</b>${esc(w.pinyin)}</span>`).join('');
     return `<button class="lesson-card ${ls.completed ? 'done' : ''} ${ls.locked ? 'locked' : ''}" data-action="open-lesson" data-id="${ls.id}">
       <div class="lc-top"><span class="lesson-no">${L('Дарси', 'Урок')} ${ls.lessonNo} · ${L('Блок', 'Блок')} ${ls.unitNo}</span>${badge}</div>
