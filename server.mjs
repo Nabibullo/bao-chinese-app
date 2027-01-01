@@ -20,7 +20,7 @@ import {
   adminLevels, adminSetLevelAccess, adminAnalytics, getOwnerTwoFactorState, startOwnerTwoFactorSetup, enableOwnerTwoFactor,
   disableOwnerTwoFactor, createLoginChallenge, verifyLoginChallenge,
   passwordResetRequestGate, createPasswordResetToken, completePasswordReset, completeOwnerRecovery, isPasswordResetEligible,
-  savePushSubscription, deletePushSubscriptions, getDuePushSubscriptions, markPushReminderSent, removePushSubscriptionById,
+  savePushSubscription, deletePushSubscriptions, getPushReminderSettings, updatePushReminderSettings, getDuePushSubscriptions, markPushReminderSent, removePushSubscriptionById,
 } from './server/store.mjs';
 import { mailerConfig, mailerConfigured, sendPasswordResetLink, mailErrorCode } from './server/mailer.mjs';
 import {
@@ -350,6 +350,19 @@ route('POST', '/api/push/subscribe', async (ctx) => {
   const subscription = ctx.body?.subscription;
   if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw new HttpError(400, 'INVALID_PUSH_SUBSCRIPTION');
   const saved = savePushSubscription(ctx.user.id, subscription, String(ctx.body?.timezone || 'Asia/Dushanbe'), String(ctx.body?.reminderTime || '20:00'));
+  return { ok: true, ...saved };
+}, { auth: true });
+route('GET', '/api/push/settings', async (ctx) => {
+  const endpoint = String(ctx.query.endpoint || '');
+  if (!endpoint) return { enabled: false, timezone: 'Asia/Dushanbe', reminderTime: '20:00' };
+  return getPushReminderSettings(ctx.user.id, endpoint);
+}, { auth: true });
+route('POST', '/api/push/settings', async (ctx) => {
+  const endpoint = String(ctx.body?.endpoint || '');
+  const reminderTime = String(ctx.body?.reminderTime || '');
+  if (!endpoint) throw new HttpError(400, 'INVALID_PUSH_ENDPOINT');
+  const saved = updatePushReminderSettings(ctx.user.id, endpoint, String(ctx.body?.timezone || 'Asia/Dushanbe'), reminderTime);
+  if (!saved.enabled) throw new HttpError(404, 'PUSH_SUBSCRIPTION_NOT_FOUND');
   return { ok: true, ...saved };
 }, { auth: true });
 route('POST', '/api/push/unsubscribe', async (ctx) => {
