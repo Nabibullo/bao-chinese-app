@@ -693,7 +693,7 @@ function shell(html, active) {
   ];
   if (admin) items.push({ id: 'admin', href: '#/admin', ic: '📊', label: L('Админ', 'Админ') });
   const nav = items.map((it) => `<a class="nav-item ${active === it.id ? 'active' : ''}" href="${it.href}"><span class="ic">${it.ic}</span><span>${it.label}</span>${it.id === 'premium' && !m.premium && !m.freeMode ? `<span class="nav-badge">$6.50</span>` : ''}${it.id === 'premium' && m.freeMode && !admin ? `<span class="nav-badge">🎁</span>` : ''}</a>`).join('');
-  const bottomItems = admin ? items.filter((it) => it.id !== 'premium') : items.slice(0, 5);
+  const bottomItems = admin ? items : items.slice(0, 5);
   const bottom = bottomItems.map((it) => `<a class="bn-item ${active === it.id ? 'active' : ''}" href="${it.href}"><span class="ic">${it.ic}</span><span>${it.label}</span></a>`).join('');
   const langBtns = `<button class="lang-btn ${state.lang === 'tg' ? 'active' : ''}" data-action="lang" data-lang="tg">Тоҷикӣ</button><button class="lang-btn ${state.lang === 'ru' ? 'active' : ''}" data-action="lang" data-lang="ru">Русский</button>`;
   const mobileLang = `<button class="lang-btn ${state.lang === 'tg' ? 'active' : ''}" data-action="lang" data-lang="tg">TJ</button><button class="lang-btn ${state.lang === 'ru' ? 'active' : ''}" data-action="lang" data-lang="ru">RU</button>`;
