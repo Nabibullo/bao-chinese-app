@@ -403,7 +403,7 @@ export function savePushSubscription(userId, subscription, timezone = 'Asia/Dush
   const endpoint = String(subscription?.endpoint || '');
   if (!endpoint || endpoint.length > 2048) throw new Error('INVALID_PUSH_ENDPOINT');
   const safeTimezone = (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }); return timezone; } catch { return 'Asia/Dushanbe'; } })();
-  const safeTime = /^([01]\\d|2[0-3]):[0-5]\\d$/.test(reminderTime) ? reminderTime : '20:00';
+  const safeTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime) ? reminderTime : '20:00';
   db.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, subscription_json, timezone, reminder_time, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, subscription_json=excluded.subscription_json,
     timezone=excluded.timezone, reminder_time=excluded.reminder_time, updated_at=excluded.updated_at`)
@@ -484,7 +484,7 @@ export const DEFAULT_SETTINGS = {
   'platform.access': { free_mode: false },
 };
 const SECRET_FIELDS = { 'provider.alif': ['password'], 'provider.paddle': ['api_key', 'webhook_secret'] };
-const ENCRYPTED_KEYS = new Set(['provider.alif', 'provider.paddle', 'security.owner_2fa']);
+const ENCRYPTED_KEYS = new Set(['provider.alif', 'provider.paddle', 'security.owner_2fa', 'push.vapid']);
 
 export function getSetting(key) {
   const row = db.prepare('SELECT value, encrypted FROM settings WHERE key = ?').get(key);
