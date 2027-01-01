@@ -410,6 +410,16 @@ export function savePushSubscription(userId, subscription, timezone = 'Asia/Dush
     .run(userId, endpoint, JSON.stringify(subscription), safeTimezone, safeTime, nowIso(), nowIso());
   return { enabled: true, timezone: safeTimezone, reminderTime: safeTime };
 }
+export function getPushReminderSettings(userId, endpoint) {
+  const row = db.prepare('SELECT timezone, reminder_time FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').get(userId, endpoint);
+  return row ? { enabled: true, timezone: row.timezone, reminderTime: row.reminder_time } : { enabled: false, timezone: 'Asia/Dushanbe', reminderTime: '20:00' };
+}
+export function updatePushReminderSettings(userId, endpoint, timezone, reminderTime) {
+  const safeTimezone = (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }); return timezone; } catch { return 'Asia/Dushanbe'; } })();
+  if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(reminderTime)) throw new Error('INVALID_REMINDER_TIME');
+  const result = db.prepare('UPDATE push_subscriptions SET timezone = ?, reminder_time = ?, last_sent_local_date = NULL, updated_at = ? WHERE user_id = ? AND endpoint = ?').run(safeTimezone, reminderTime, nowIso(), userId, endpoint);
+  return { enabled: result.changes > 0, timezone: safeTimezone, reminderTime };
+}
 export function deletePushSubscriptions(userId, endpoint = null) {
   if (endpoint) db.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').run(userId, endpoint);
   else db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(userId);
