@@ -416,7 +416,7 @@ export function getPushReminderSettings(userId, endpoint) {
 }
 export function updatePushReminderSettings(userId, endpoint, timezone, reminderTime) {
   const safeTimezone = (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }); return timezone; } catch { return 'Asia/Dushanbe'; } })();
-  if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(reminderTime)) throw new Error('INVALID_REMINDER_TIME');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime)) throw new Error('INVALID_REMINDER_TIME');
   const result = db.prepare('UPDATE push_subscriptions SET timezone = ?, reminder_time = ?, last_sent_local_date = NULL, updated_at = ? WHERE user_id = ? AND endpoint = ?').run(safeTimezone, reminderTime, nowIso(), userId, endpoint);
   return { enabled: result.changes > 0, timezone: safeTimezone, reminderTime };
 }
