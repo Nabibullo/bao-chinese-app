@@ -301,7 +301,13 @@ function voiceStyleId(settings = getVoiceSettings()) {
 }
 function chineseVoices() {
   if (!('speechSynthesis' in window)) return [];
-  return window.speechSynthesis.getVoices().filter((voice) => /^zh(-|$)/i.test(voice.lang || '') || /^yue(-|$)/i.test(voice.lang || '') || /Chinese|Mandarin|普通话|粤语/i.test(voice.name || ''));
+  const normalize = (value) => String(value || '').replace(/_/g, '-').toLowerCase();
+  return window.speechSynthesis.getVoices().filter((voice) => {
+    const lang = normalize(voice.lang);
+    const name = String(voice.name || '');
+    return /^(zh|cmn|yue)(-|$)/i.test(lang)
+      || /Chinese|Mandarin|普通话|粤语|中文/i.test(name);
+  });
 }
 function bestChineseVoice(voices) {
   const settings = getVoiceSettings();
@@ -319,15 +325,27 @@ function refreshVoiceControls() {
   if (!select) return;
   const saved = getVoiceSettings();
   const voices = chineseVoices();
+  const current = select.value;
   select.innerHTML = '<option value="">自动 · лучший доступный Mandarin</option>' + voices.map((voice) => {
     const key = voiceKey(voice);
     const label = `${voice.name} (${voice.lang})${voice.localService ? ' · offline' : ''}`;
     return `<option value="${esc(key)}">${esc(label)}</option>`;
   }).join('');
-  select.value = voices.some((voice) => voiceKey(voice) === saved.voiceId) ? saved.voiceId : '';
+  const preferred = voices.some((voice) => voiceKey(voice) === saved.voiceId) ? saved.voiceId : '';
+  select.value = preferred || (voices.some((voice) => voiceKey(voice) === current) ? current : '');
   if (note) note.textContent = voices.length
     ? L(`Дастрас: ${voices.length} овози чинӣ дар ин дастгоҳ.`, `Доступно китайских голосов на устройстве: ${voices.length}.`)
-    : L('Овози чинӣ дар дастгоҳ ё браузер ёфт нашуд. Насби овози Chinese / Mandarin-ро дар танзимоти дастгоҳ санҷед.', 'Китайские голоса не найдены. Установите голос Chinese / Mandarin в настройках устройства.');
+    : L('Браузер ҳоло рӯйхати овозҳои чиниро надод. Танзимоти овозро дар Chrome санҷед ё каме баъдтар аз нав кушоед.', 'Браузер пока не предоставил список китайских голосов. Проверьте голоса в Chrome или откройте настройки позже.');
+}
+function refreshVoiceControlsWhenReady() {
+  refreshVoiceControls();
+  if (!('speechSynthesis' in window)) return;
+  [250, 700, 1400, 2600].forEach((delay) => setTimeout(() => {
+    if (document.getElementById('bao-voice-select')) {
+      window.speechSynthesis.getVoices();
+      refreshVoiceControls();
+    }
+  }, delay));
 }
 let baoAudio = null;
 let baoVoiceBusy = false;
@@ -790,7 +808,7 @@ async function render(opts = {}) {
     html = `<div class="page-head"><div><div class="eyebrow">BAO CHINESE</div><h1>${L('Хатогӣ', 'Ошибка')}</h1></div></div>${errorHTML(errMsg(error))}`;
   }
   app.innerHTML = shell(html, routeName());
-  if (r.name === 'profile') refreshVoiceControls();
+  if (r.name === 'profile') refreshVoiceControlsWhenReady();
   if (opts.keepScroll) window.scrollTo(0, window.scrollY); else window.scrollTo(0, 0);
 }
 
