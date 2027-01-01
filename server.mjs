@@ -943,8 +943,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 let pushReminderTimer = null;
+let pushReminderSending = false;
 async function sendDuePushReminders() {
-  if (!pushConfigured) return;
+  if (!pushConfigured || pushReminderSending) return;
+  pushReminderSending = true;
+  try {
   for (const row of getDuePushSubscriptions()) {
     try {
       await webpush.sendNotification(JSON.parse(row.subscription_json), JSON.stringify({
@@ -959,6 +962,7 @@ async function sendDuePushReminders() {
       else console.error('[bao] push reminder failed:', error.message);
     }
   }
+  } finally { pushReminderSending = false; }
 }
 function startPushReminderScheduler() {
   if (pushReminderTimer) return;
