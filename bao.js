@@ -802,7 +802,7 @@ async function loadFlashcardWords() {
     const remote = await api('/api/flashcards/reviews');
     const remoteSchedule = Object.fromEntries((remote.reviews || []).map((r) => [String(r.vocabularyId), { reps: r.reps, dueAt: r.dueAt, lastRating: r.lastRating, reviewedAt: r.reviewedAt }]));
     const missingLocal = Object.entries(localSchedule).filter(([id]) => !remoteSchedule[id]).map(([id, r]) => ({ vocabularyId: Number(id), reps: Number(r.reps) || 0, dueAt: Number(r.dueAt) || 0, lastRating: r.lastRating, reviewedAt: Number(r.reviewedAt) || 0 })).filter((r) => Number.isSafeInteger(r.vocabularyId) && ['again','hard','good','easy'].includes(r.lastRating));
-    if (missingLocal.length) await api('/api/flashcards/reviews', { method: 'PUT', body: { reviews: missingLocal.slice(0, 500) } });
+    for (let start = 0; start < missingLocal.length; start += 500) await api('/api/flashcards/reviews', { method: 'PUT', body: { reviews: missingLocal.slice(start, start + 500) } });
     f.schedule = { ...localSchedule, ...remoteSchedule };
     saveFlashcardSchedule(); f.loaded = true;
   } catch (e) { f.error = e.status === 402 ? 'PREMIUM_REQUIRED' : errMsg(e); } finally { f.loading = false; }
