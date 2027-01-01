@@ -1447,8 +1447,8 @@ async function screenProfile() {
         </div>
         <div class="card"><div class="card-title"><h3>🔔 ${L('Ёдрасонии ҳаррӯза', 'Ежедневные напоминания')}</h3><span class="pill">Bao Reminder</span></div>
           <p class="small soft mb-2">${L('Бао ҳар рӯз дар вақти интихобшуда ба шумо хотиррасон мекунад, ки омӯзиши забони чиниро идома диҳед.', 'Bao будет каждый день напоминать продолжить изучение китайского языка.')}</p>
-          <div class="field"><label for="bao-reminder-time">${L('Вақти ёдрасонӣ', 'Время напоминания')}</label><input class="input" id="bao-reminder-time" type="time" value="${esc(pushSettings.reminderTime || '20:00')}" ${pushSubscribed ? '' : 'disabled'}></div>
-          <div class="row wrap"><button class="btn btn-primary" type="button" data-action="toggle-push-reminders">${pushSubscribed ? L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления') : L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления')}</button>${pushSubscribed ? `<button class="btn btn-ghost" type="button" data-action="save-push-time">${L('Сохранить время', 'Save time')}</button>` : ''}</div>
+          <div class="field"><label for="bao-reminder-time">${L('Вақти ёдрасонӣ', 'Время напоминания')}</label><input class="input" id="bao-reminder-time" type="time" value="${esc(pushSettings.reminderTime || '20:00')}"></div>
+          <div class="row wrap"><button class="btn btn-primary" type="button" data-action="toggle-push-reminders">${pushSubscribed ? L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления') : L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления')}</button>${pushSubscribed ? `<button class="btn btn-ghost" type="button" data-action="save-push-time">${L('Сохранить время', 'Сохранить время')}</button>` : ''}</div>
           <p class="tiny muted mt-2">${L('Вақт аз рӯи минтақаи вақти дастгоҳи шумо ҳисоб мешавад.', 'Время рассчитывается по часовому поясу вашего устройства.')}</p>
         </div>
         <div class="card voice-settings-card"><div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
@@ -2632,6 +2632,7 @@ async function togglePushReminders(button) {
       await existing.unsubscribe();
       toast(L('Ёдраскуниҳо хомӯш карда шуданд.', 'Напоминания отключены.'), 'success');
       button.textContent = L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления');
+      await render({ keepScroll: true });
       return;
     }
     const config = await api('/api/push/config');
@@ -2643,6 +2644,7 @@ async function togglePushReminders(button) {
     await api('/api/push/subscribe', { method: 'POST', body: { subscription: subscription.toJSON(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dushanbe', reminderTime } });
     toast(L('Ёдраскуниҳои ҳаррӯза фаъол шуданд!', 'Ежедневные напоминания включены!'), 'success');
     button.textContent = L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления');
+    await render({ keepScroll: true });
   } catch (error) {
     if (error.code === 'PUSH_NOT_CONFIGURED') toast(L('Push ҳоло дар сервер танзим нашудааст.', 'Push ещё не настроен на сервере.'), 'error');
     else toast(errMsg(error), 'error');
