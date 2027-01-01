@@ -200,6 +200,17 @@ CREATE TABLE IF NOT EXISTS vocabulary (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vocab_curriculum_word ON vocabulary(curriculum, level, word_no);
 CREATE INDEX IF NOT EXISTS idx_vocab_level ON vocabulary(curriculum, level, word_no);
+CREATE TABLE IF NOT EXISTS flashcard_reviews (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  vocabulary_id INTEGER NOT NULL REFERENCES vocabulary(id) ON DELETE CASCADE,
+  reps INTEGER NOT NULL DEFAULT 0,
+  due_at INTEGER NOT NULL,
+  last_rating TEXT NOT NULL,
+  reviewed_at INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, vocabulary_id)
+);
+CREATE INDEX IF NOT EXISTS idx_flashcard_reviews_due ON flashcard_reviews(user_id, due_at);
 CREATE TABLE IF NOT EXISTS lessons (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   curriculum TEXT NOT NULL,
@@ -957,6 +968,31 @@ export function listVocabulary({ curriculum = '3.0', level = null, search = '', 
   return { total, page: pg, limit: lim, pages: Math.max(1, Math.ceil(total / lim)), curriculum: cur, words: rows.map(mapVocab) };
 }
 export function getVocabularyById(id) { return db.prepare('SELECT * FROM vocabulary WHERE id = ?').get(id); }
+export function listFlashcardReviews(userId) {
+  return db.prepare('SELECT vocabulary_id, reps, due_at, last_rating, reviewed_at FROM flashcard_reviews WHERE user_id = ? ORDER BY vocabulary_id').all(userId).map((row) => ({
+    vocabularyId: row.vocabulary_id, reps: row.reps, dueAt: row.due_at, lastRating: row.last_rating, reviewedAt: row.reviewed_at,
+  }));
+}
+export function saveFlashcardReview(userId, review) {
+  const vocabularyId = Number(review?.vocabularyId);
+  const reps = Number(review?.reps);
+  const dueAt = Number(review?.dueAt);
+  const reviewedAt = Number(review?.reviewedAt);
+  const lastRating = String(review?.lastRating || '');
+  if (!Number.isSafeInteger(vocabularyId) || vocabularyId < 1 || !Number.isInteger(reps) || reps < 0 || reps > 10000 ||
+      !Number.isSafeInteger(dueAt) || dueAt < 0 || !Number.isSafeInteger(reviewedAt) || reviewedAt < 0 ||
+      !['again', 'hard', 'good', 'easy'].includes(lastRating)) {
+    const error = new Error('INVALID_FLASHCARD_REVIEW'); error.code = 'INVALID_FLASHCARD_REVIEW'; throw error;
+  }
+  const exists = db.prepare('SELECT id FROM vocabulary WHERE id = ?').get(vocabularyId);
+  if (!exists) { const error = new Error('WORD_NOT_FOUND'); error.code = 'WORD_NOT_FOUND'; throw error; }
+  db.prepare(`INSERT INTO flashcard_reviews (user_id, vocabulary_id, reps, due_at, last_rating, reviewed_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, vocabulary_id) DO UPDATE SET reps=excluded.reps, due_at=excluded.due_at,
+    last_rating=excluded.last_rating, reviewed_at=excluded.reviewed_at, updated_at=excluded.updated_at`)
+    .run(userId, vocabularyId, reps, dueAt, lastRating, reviewedAt, nowIso());
+  return { vocabularyId, reps, dueAt, lastRating, reviewedAt };
+}
 export function updateVocabulary(id, fields) {
   const row = getVocabularyById(id);
   if (!row) return null;
