@@ -240,6 +240,13 @@ CREATE TABLE IF NOT EXISTS lesson_progress (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (user_id, lesson_id)
 );
+CREATE TABLE IF NOT EXISTS lesson_drafts (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  draft_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, lesson_id)
+);
 CREATE TABLE IF NOT EXISTS user_stats (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   xp INTEGER NOT NULL DEFAULT 0,
@@ -1144,6 +1151,39 @@ export function buildLessonExercises(lessonId, lang = 'tg') {
   return { lesson: getLessonInfo(lesson, null), exercises, exerciseCount: exercises.length };
 }
 
+export function getLessonDraft(userId, lessonId) {
+  const row = db.prepare('SELECT draft_json, updated_at FROM lesson_drafts WHERE user_id = ? AND lesson_id = ?').get(Number(userId), Number(lessonId));
+  if (!row) return null;
+  try { return { ...JSON.parse(row.draft_json), updatedAt: row.updated_at }; } catch { return null; }
+}
+export function saveLessonDraft(userId, lessonId, draft) {
+  const lesson = getLessonRow(Number(lessonId));
+  if (!lesson || !lesson.is_published) { const e = new Error('LESSON_NOT_FOUND'); e.code = 'LESSON_NOT_FOUND'; throw e; }
+  const safe = {
+    index: Math.max(0, Math.min(99, Number(draft?.index) || 0)),
+    answers: Array.isArray(draft?.answers) ? draft.answers.slice(0, 100).map((a) => ({ value: typeof a?.value === 'string' ? a.value.slice(0, 120) : Number(a?.value) })) : [],
+    selected: draft?.selected == null ? null : Math.max(0, Math.min(20, Number(draft.selected) || 0)),
+    text: typeof draft?.text === 'string' ? draft.text.slice(0, 120) : '',
+    checked: draft?.checked && typeof draft.checked === 'object' ? { correct: Boolean(draft.checked.correct), correctAnswer: String(draft.checked.correctAnswer || '').slice(0, 120) } : null,
+  };
+  const stamp = nowIso();
+  db.prepare('INSERT INTO lesson_drafts (user_id, lesson_id, draft_json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, lesson_id) DO UPDATE SET draft_json=excluded.draft_json, updated_at=excluded.updated_at')
+    .run(Number(userId), Number(lessonId), JSON.stringify(safe), stamp);
+  return { ok: true, updatedAt: stamp };
+}
+export function deleteLessonDraft(userId, lessonId) {
+  db.prepare('DELETE FROM lesson_drafts WHERE user_id = ? AND lesson_id = ?').run(Number(userId), Number(lessonId));
+  return { ok: true };
+}
+export function getActiveLessonDraft(userId) {
+  const row = db.prepare(`SELECT d.lesson_id, d.draft_json, d.updated_at, l.level, l.lesson_no, l.title_ru, l.title_tg
+    FROM lesson_drafts d JOIN lessons l ON l.id = d.lesson_id
+    WHERE d.user_id = ? AND l.is_published = 1 ORDER BY d.updated_at DESC LIMIT 1`).get(Number(userId));
+  if (!row) return null;
+  let draft = {}; try { draft = JSON.parse(row.draft_json); } catch { return null; }
+  return { lessonId: row.lesson_id, level: row.level, lessonNo: row.lesson_no, title: { ru: row.title_ru, tg: row.title_tg }, index: Number(draft.index) || 0, updatedAt: row.updated_at };
+}
+
 export function completeLesson(user, lessonId, answers, lang = 'tg') {
   lessonId = Number(lessonId);
   const lesson = getLessonRow(lessonId);
@@ -1169,6 +1209,7 @@ export function completeLesson(user, lessonId, answers, lang = 'tg') {
     ON CONFLICT(user_id, lesson_id) DO UPDATE SET best_score = MAX(best_score, excluded.best_score), last_score = excluded.last_score, attempts = attempts + 1, completed_at = COALESCE(completed_at, excluded.completed_at), updated_at = excluded.updated_at`)
     .run(user.id, lessonId, score, score, nowIso(), nowIso());
   const stats = awardXp(user.id, xp);
+  deleteLessonDraft(user.id, lessonId);
   return { success: true, score, correct, total, xpAwarded: xp, firstTime, results, stats, lessonId };
 }
 

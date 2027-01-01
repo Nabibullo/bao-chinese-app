@@ -864,16 +864,17 @@ function newLearnerGuideHTML(lessons) {
     </section>`;
 }
 async function screenHome() {
-  const [cur, me] = await Promise.all([loadCurriculum(), refreshMe()]);
+  const [cur, me, draftData] = await Promise.all([loadCurriculum(), refreshMe(), api('/api/lesson-drafts/active').catch(() => ({ draft: null }))]);
   if (!state.me) throw Object.assign(new Error('UNAUTHENTICATED'), { code: 'UNAUTHENTICATED' });
   const stats = me.stats; const levels = cur.levels;
   const all = levels.flatMap((l) => l.lessons.map((x) => ({ ...x, level: l.level })));
-  const next = all.find((l) => !l.locked && !l.completed) || all.find((l) => !l.locked) || null;
+  const draftLesson = draftData.draft ? all.find((l) => Number(l.id) === Number(draftData.draft.lessonId)) : null;
+  const next = draftLesson || all.find((l) => !l.locked && !l.completed) || all.find((l) => !l.locked) || null;
   const firstName = (me.user.name || '').split(' ')[0] || L('дӯст', 'друг');
   const free = isFree();
   const pct = Math.min(100, Math.round((stats.dailyXp / Math.max(1, stats.dailyGoal)) * 100));
   const cta = next
-    ? `<button class="btn btn-gold btn-lg" data-action="resume-lesson" data-id="${next.id}">▶ ${L('Идома', 'Продолжить')} · HSK ${next.level} · ${L('Дарси', 'Урок')} ${next.lessonNo}</button>`
+    ? `<button class="btn btn-gold btn-lg" data-action="resume-lesson" data-id="${next.id}">▶ ${draftLesson ? L('Идомаи дарс', 'Продолжить урок') : L('Идома', 'Продолжить')} · HSK ${next.level} · ${L('Дарси', 'Урок')} ${next.lessonNo}</button>`
     : `<a class="btn btn-gold btn-lg" href="#/premium">${L('Кушодани HSK 2–6', 'Открыть HSK 2–6')} ✦</a>`;
   const levelCards = levels.map((lv) => {
     const done = lv.completedLessons; const total = lv.lessonCount; const p = total ? Math.round((done / total) * 100) : 0;
@@ -1002,8 +1003,12 @@ async function screenGuestLesson(arg) {
 async function screenLesson(arg) {
   const id = Number(arg);
   try {
-    const pack = await api(`/api/lessons/${id}?lang=${state.lang}`);
-    state.lesson = { pack, index: 0, answers: [], selected: null, text: '', checked: null, result: null, submitting: false };
+    const [pack, saved] = await Promise.all([
+      api(`/api/lessons/${id}?lang=${state.lang}`),
+      api(`/api/lessons/${id}/draft`).catch(() => ({ draft: null })),
+    ]);
+    const draft = saved.draft || {};
+    state.lesson = { pack, index: Math.min(Number(draft.index) || 0, pack.exercises.length - 1), answers: Array.isArray(draft.answers) ? draft.answers : [], selected: draft.selected ?? null, text: draft.text || '', checked: draft.checked || null, result: null, submitting: false };
     return lessonHTML();
   } catch (error) {
     if (error.status === 402) { state.lesson = null; return lockedLessonHTML(error.data?.lesson || null, id); }
@@ -2182,9 +2187,19 @@ async function setLang(lang) {
   await render();
 }
 async function refreshMeQuiet() { try { state.me = await api('/api/me'); } catch { /* ignore */ } }
+let lessonDraftSaveTimer = null;
+function saveCurrentLessonDraft() {
+  const s = state.lesson;
+  if (!s || s.guest || !s.pack?.lesson?.id) return Promise.resolve();
+  return api(`/api/lessons/${s.pack.lesson.id}/draft`, { method: 'PUT', body: { index: s.index, answers: s.answers, selected: s.selected, text: s.text, checked: s.checked } }).catch(() => {});
+}
+function queueLessonDraftSave() {
+  if (lessonDraftSaveTimer) clearTimeout(lessonDraftSaveTimer);
+  lessonDraftSaveTimer = setTimeout(() => { lessonDraftSaveTimer = null; saveCurrentLessonDraft(); }, 450);
+}
 function handleOptionSelect(el) {
   const s = state.lesson; if (!s || s.checked || s.result) return;
-  s.selected = Number(el.dataset.index); paintView(lessonHTML());
+  s.selected = Number(el.dataset.index); paintView(lessonHTML()); saveCurrentLessonDraft();
 }
 function handleCheckAnswer() {
   const s = state.lesson; if (!s || s.checked || s.submitting) return;
@@ -2194,7 +2209,7 @@ function handleCheckAnswer() {
   else { if (s.selected == null) return; value = s.selected; correct = Number(s.selected) === ex.answerIndex; }
   s.answers[s.index] = { value };
   s.checked = { correct, correctAnswer: ex.type === 'type' ? ex.answerText : ex.options[ex.answerIndex] };
-  paintView(lessonHTML());
+  paintView(lessonHTML()); saveCurrentLessonDraft();
   document.querySelector('.feedback')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 async function submitLesson() {
@@ -2219,7 +2234,7 @@ async function submitLesson() {
 }
 async function handleNextExercise() {
   const s = state.lesson; if (!s || !s.checked || s.submitting || s.result) return;
-  if (s.index + 1 < s.pack.exercises.length) { s.index += 1; s.selected = null; s.text = ''; s.checked = null; paintView(lessonHTML()); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (s.index + 1 < s.pack.exercises.length) { s.index += 1; s.selected = null; s.text = ''; s.checked = null; paintView(lessonHTML()); await saveCurrentLessonDraft(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   else await submitLesson();
 }
 async function doCheckout() {
@@ -2616,7 +2631,7 @@ async function onClick(e) {
     if (action === 'select-option') { handleOptionSelect(el); return; }
     if (action === 'check-answer') { handleCheckAnswer(); return; }
     if (action === 'next-exercise') { await handleNextExercise(); return; }
-    if (action === 'retry-lesson') { const s = state.lesson; if (s) { s.index = 0; s.answers = []; s.selected = null; s.text = ''; s.checked = null; s.result = null; s.submitting = false; paintView(lessonHTML()); window.scrollTo(0, 0); } return; }
+    if (action === 'retry-lesson') { const s = state.lesson; if (s) { s.index = 0; s.answers = []; s.selected = null; s.text = ''; s.checked = null; s.result = null; s.submitting = false; await api(`/api/lessons/${s.pack.lesson.id}/draft`, { method: 'DELETE' }).catch(() => {}); paintView(lessonHTML()); window.scrollTo(0, 0); } return; }
     if (action === 'flashcard-level') { state.flashcards.level = el.dataset.level || ''; state.flashcards.lesson = ''; state.flashcards.index = 0; state.flashcards.flipped = false; await render({ keepScroll: true }); return; }
     if (action === 'flashcard-lesson') { state.flashcards.lesson = el.dataset.lesson || ''; state.flashcards.index = 0; state.flashcards.flipped = false; await render({ keepScroll: true }); return; }
     if (action === 'flashcard-mode') { state.flashcards.mode = el.dataset.mode || 'all'; state.flashcards.index = 0; state.flashcards.flipped = false; paintView(flashcardsHTML()); return; }
@@ -2673,6 +2688,7 @@ function onInput(e) {
   if (el.id === 'type-input') {
     const s = state.lesson; if (!s) return; s.text = el.value;
     const btn = document.getElementById('check-btn'); if (btn) btn.disabled = !el.value.trim();
+    queueLessonDraftSave();
   } else if (el.dataset.editField) {
     if (!state.editWordDraft) state.editWordDraft = {}; state.editWordDraft[el.dataset.editField] = el.value;
   } else if (el.dataset.studentExpiry) {

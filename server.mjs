@@ -8,7 +8,7 @@ import {
   getSubscription, hasPremiumAccess, getCurriculumOverview, getLessonRow, getLessonInfo, buildLessonExercises, completeLesson,
   getGuestLessons, buildGuestLessonExercises, completeGuestLesson,
   listVocabulary, getVocabularyById, updateVocabulary, importVocabularyRows, getNotifications, markNotificationsRead, getUserStats,
-  listFlashcardReviews, saveFlashcardReview,
+  listFlashcardReviews, saveFlashcardReview, getLessonDraft, saveLessonDraft, deleteLessonDraft, getActiveLessonDraft,
   adminOverview, adminPayments, adminSubscriptions, adminPayouts, upsertPayout, adminUsers, adminVocabularyCounts, adminListLessons, setLessonAccess,
   normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode, getMembership, manualPaymentConfig,
   adminStudents, adminStudentDetail, adminActivatePremium, adminDeactivatePremium, adminSetPremiumExpiry, adminExtendSubscription,
@@ -339,6 +339,15 @@ route('POST', '/api/guest/lessons/:id/complete', async (ctx) => {
 
 /* --- learning --- */
 route('GET', '/api/curriculum', async (ctx) => getCurriculumOverview(ctx.user), { auth: true });
+route('GET', '/api/lesson-drafts/active', async (ctx) => ({ draft: getActiveLessonDraft(ctx.user.id) }), { auth: true });
+route('GET', '/api/lessons/:id/draft', async (ctx) => ({ draft: getLessonDraft(ctx.user.id, Number(ctx.params.id)) }), { auth: true });
+route('PUT', '/api/lessons/:id/draft', async (ctx) => {
+  const lesson = getLessonRow(Number(ctx.params.id));
+  if (!lesson || !lesson.is_published) throw new HttpError(404, 'LESSON_NOT_FOUND');
+  if (lesson.is_premium && !hasPremiumAccess(ctx.user)) throw new HttpError(402, 'PREMIUM_REQUIRED');
+  return saveLessonDraft(ctx.user.id, Number(ctx.params.id), ctx.body || {});
+}, { auth: true });
+route('DELETE', '/api/lessons/:id/draft', async (ctx) => deleteLessonDraft(ctx.user.id, Number(ctx.params.id)), { auth: true });
 route('GET', '/api/lessons/:id', async (ctx) => {
   const lessonId = Number(ctx.params.id);
   const lesson = getLessonRow(lessonId);
