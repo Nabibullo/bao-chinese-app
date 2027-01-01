@@ -15,6 +15,7 @@
     "owner:recover": "node scripts/owner-recovery.mjs"
   },
   "dependencies": {
-    "exceljs": "^4.4.0"
+    "exceljs": "^4.4.0",
+    "web-push": "^3.6.7"
   }
 }

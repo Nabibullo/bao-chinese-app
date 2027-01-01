@@ -1407,6 +1407,8 @@ async function screenProfile() {
   const me = await refreshMe();
   if (!me) throw Object.assign(new Error('UNAUTHENTICATED'), { code: 'UNAUTHENTICATED' });
   const progress = await api('/api/profile/progress');
+  let pushSubscribed = false;
+  try { if ('serviceWorker' in navigator && 'PushManager' in window) pushSubscribed = Boolean(await (await navigator.serviceWorker.ready).pushManager.getSubscription()); } catch { /* notifications are optional */ }
   const u = me.user; const initial = (u.name || 'B').trim().charAt(0).toUpperCase() || 'B';
   const icons = { payment_ok: '✅', payment_failed: '⚠️', canceled: '🗓', expired: '⌛', refunded: '↩️' };
   const notifs = (me.notifications || []).length
@@ -1435,6 +1437,11 @@ async function screenProfile() {
             <div class="field"><label for="profile-lang">${L('Забони интерфейс', 'Язык интерфейса')}</label><select class="input" id="profile-lang" name="preferredLang"><option value="tg" ${u.preferredLang === 'tg' ? 'selected' : ''}>Тоҷикӣ</option><option value="ru" ${u.preferredLang === 'ru' ? 'selected' : ''}>Русский</option></select></div>
             <div><button class="btn btn-dark" type="submit">${L('Нигоҳ доштан', 'Сохранить')}</button></div>
           </form>
+        </div>
+        <div class="card"><div class="card-title"><h3>🔔 ${L('Ёдрасонии ҳаррӯза', 'Ежедневные напоминания')}</h3><span class="pill">Bao Reminder</span></div>
+          <p class="small soft mb-2">${L('Бао ҳар рӯз дар вақти интихобшуда ба шумо хотиррасон мекунад, ки омӯзиши забони чиниро идома диҳед.', 'Bao будет каждый день напоминать продолжить изучение китайского языка.')}</p>
+          <div class="row wrap"><button class="btn btn-primary" type="button" data-action="toggle-push-reminders">${pushSubscribed ? L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления') : L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления')}</button></div>
+          <p class="tiny muted mt-2">${L('Вақти ёдрасонӣ: ҳар рӯз соати 20:00 бо вақти маҳаллии шумо.', 'Время напоминания: ежедневно в 20:00 по вашему местному времени.')}</p>
         </div>
         <div class="card voice-settings-card"><div class="card-title"><h3>🔊 ${L('Танзимоти овоз', 'Настройки голоса')}</h3><span class="pill">Chinese · Mandarin</span></div>
           <p class="small soft mb-2">${L('Овози мувофиқро аз овозҳои дар телефон ё браузери шумо мавҷудбуда интихоб кунед.', 'Выберите подходящий голос из голосов, доступных на телефоне или в браузере.')}</p>
@@ -2599,6 +2606,39 @@ function openResetFromHash() {
 }
 
 /* ---------- event listeners ---------- */
+function pushApplicationServerKey(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const raw = atob((base64String + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+async function togglePushReminders(button) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    toast(L('Ин браузер огоҳиномаҳои push-ро дастгирӣ намекунад.', 'Этот браузер не поддерживает push-уведомления.'), 'error'); return;
+  }
+  button.disabled = true;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const existing = await registration.pushManager.getSubscription();
+    if (existing) {
+      await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: existing.endpoint } });
+      await existing.unsubscribe();
+      toast(L('Ёдраскуниҳо хомӯш карда шуданд.', 'Напоминания отключены.'), 'success');
+      button.textContent = L('Фаъол кардани огоҳиномаҳо', 'Включить уведомления');
+      return;
+    }
+    const config = await api('/api/push/config');
+    if (!config.enabled || !config.publicKey) throw Object.assign(new Error('PUSH_NOT_CONFIGURED'), { code: 'PUSH_NOT_CONFIGURED' });
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') { toast(L('Иҷозати огоҳинома дода нашуд.', 'Разрешение на уведомления не предоставлено.'), 'error'); return; }
+    const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushApplicationServerKey(config.publicKey) });
+    await api('/api/push/subscribe', { method: 'POST', body: { subscription: subscription.toJSON(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dushanbe', reminderTime: '20:00' } });
+    toast(L('Ёдраскуниҳои ҳаррӯза фаъол шуданд!', 'Ежедневные напоминания включены!'), 'success');
+    button.textContent = L('Хомӯш кардани огоҳиномаҳо', 'Отключить уведомления');
+  } catch (error) {
+    if (error.code === 'PUSH_NOT_CONFIGURED') toast(L('Push ҳоло дар сервер танзим нашудааст.', 'Push ещё не настроен на сервере.'), 'error');
+    else toast(errMsg(error), 'error');
+  } finally { button.disabled = false; }
+}
 async function onClick(e) {
   const el = e.target.closest('[data-action]'); if (!el || el.disabled) return;
   const action = el.dataset.action; e.preventDefault();
@@ -2628,6 +2668,7 @@ async function onClick(e) {
     if (action === 'start-level') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
     if (action === 'resume-lesson' || action === 'open-lesson') { navigate('#/lesson/' + el.dataset.id); return; }
     if (action === 'go-learn') { state.lesson = null; navigate('#/learn/' + el.dataset.level); return; }
+    if (action === 'toggle-push-reminders') { await togglePushReminders(el); return; }
     if (action === 'voice-test') { speak('你好！欢迎来到 Bao Chinese。我们一起学习中文吧。'); return; }
     if (action === 'voice-stop') { stopVoicePlayback(); return; }
     if (action === 'speak') { playVoice(el.dataset.text || '', el.dataset.audioUrl || '', el); return; }
