@@ -795,15 +795,20 @@ function flashcardDueAt(id) { return Number(state.flashcards.schedule[id]?.dueAt
 function flashcardDueCount() { const now = Date.now(); return state.flashcards.words.filter((w) => !flashcardDueAt(w.id) || flashcardDueAt(w.id) <= now).length; }
 async function loadFlashcardWords() {
   const f = state.flashcards; if (f.loaded || f.loading) return; f.loading = true; f.error = '';
+  const localSchedule = loadFlashcardSchedule();
   try { const first = await api('/api/vocabulary?' + new URLSearchParams({ curriculum: '3.0', page: '1', limit: '100' })); const rows = [...(first.words || [])], pages = Math.min(Number(first.pages) || 1, 100);
     for (let start = 2; start <= pages; start += 8) { const jobs = []; for (let page = start; page < Math.min(start + 8, pages + 1); page++) jobs.push(api('/api/vocabulary?' + new URLSearchParams({ curriculum: '3.0', page: String(page), limit: '100' }))); const results = await Promise.all(jobs); results.forEach((r) => rows.push(...(r.words || []))); }
     const unique = new Map(); rows.forEach((w) => unique.set(String(w.id), w)); f.words = [...unique.values()].sort((a,b) => Number(a.level)-Number(b.level) || Number(a.wordNo)-Number(b.wordNo)); f.hard = loadFlashcardHard();
-    const localSchedule = loadFlashcardSchedule();
-    const remote = await api('/api/flashcards/reviews');
-    const remoteSchedule = Object.fromEntries((remote.reviews || []).map((r) => [String(r.vocabularyId), { reps: r.reps, dueAt: r.dueAt, lastRating: r.lastRating, reviewedAt: r.reviewedAt }]));
-    const missingLocal = Object.entries(localSchedule).filter(([id]) => !remoteSchedule[id]).map(([id, r]) => ({ vocabularyId: Number(id), reps: Number(r.reps) || 0, dueAt: Number(r.dueAt) || 0, lastRating: r.lastRating, reviewedAt: Number(r.reviewedAt) || 0 })).filter((r) => Number.isSafeInteger(r.vocabularyId) && ['again','hard','good','easy'].includes(r.lastRating));
-    for (let start = 0; start < missingLocal.length; start += 500) await api('/api/flashcards/reviews', { method: 'PUT', body: { reviews: missingLocal.slice(start, start + 500) } });
-    f.schedule = { ...localSchedule, ...remoteSchedule };
+    try {
+      const remote = await api('/api/flashcards/reviews');
+      const remoteSchedule = Object.fromEntries((remote.reviews || []).map((r) => [String(r.vocabularyId), { reps: r.reps, dueAt: r.dueAt, lastRating: r.lastRating, reviewedAt: r.reviewedAt }]));
+      const missingLocal = Object.entries(localSchedule).filter(([id]) => !remoteSchedule[id]).map(([id, r]) => ({ vocabularyId: Number(id), reps: Number(r.reps) || 0, dueAt: Number(r.dueAt) || 0, lastRating: r.lastRating, reviewedAt: Number(r.reviewedAt) || 0 })).filter((r) => Number.isSafeInteger(r.vocabularyId) && ['again','hard','good','easy'].includes(r.lastRating));
+      for (let start = 0; start < missingLocal.length; start += 500) await api('/api/flashcards/reviews', { method: 'PUT', body: { reviews: missingLocal.slice(start, start + 500) } });
+      f.schedule = { ...localSchedule, ...remoteSchedule };
+    } catch {
+      f.schedule = localSchedule;
+      f.syncError = true;
+    }
     saveFlashcardSchedule(); f.loaded = true;
   } catch (e) { f.error = e.status === 402 ? 'PREMIUM_REQUIRED' : errMsg(e); } finally { f.loading = false; }
 }
