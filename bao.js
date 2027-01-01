@@ -324,18 +324,39 @@ function refreshVoiceControls() {
   const note = document.getElementById('bao-voice-note');
   if (!select) return;
   const saved = getVoiceSettings();
-  const voices = chineseVoices();
   const current = select.value;
-  select.innerHTML = '<option value="">自动 · лучший доступный Mandarin</option>' + voices.map((voice) => {
+  if (azureSpeechReady && azureVoices.length) {
+    select.innerHTML = '<option value="">Автоматически · Bao Neural</option>' + azureVoices.map((voice) =>
+      `<option value="azure:${esc(voice.id)}">${esc(voice.name)} · ${esc(voice.locale)} · ${esc(voice.gender)}</option>`
+    ).join('');
+    const valid = azureVoices.some((voice) => `azure:${voice.id}` === saved.voiceId);
+    select.value = valid ? saved.voiceId : (azureVoices.some((voice) => `azure:${voice.id}` === current) ? current : '');
+    if (note) note.textContent = L(`Microsoft Azure: ${azureVoices.length} овози чинӣ дастрас.`, `Microsoft Azure: доступно китайских голосов — ${azureVoices.length}.`);
+    return;
+  }
+  const voices = chineseVoices();
+  select.innerHTML = '<option value="">Автоматически · лучший доступный Mandarin</option>' + voices.map((voice) => {
     const key = voiceKey(voice);
     const label = `${voice.name} (${voice.lang})${voice.localService ? ' · offline' : ''}`;
     return `<option value="${esc(key)}">${esc(label)}</option>`;
   }).join('');
-  const preferred = voices.some((voice) => voiceKey(voice) === saved.voiceId) ? saved.voiceId : '';
-  select.value = preferred || (voices.some((voice) => voiceKey(voice) === current) ? current : '');
+  select.value = voices.some((voice) => voiceKey(voice) === saved.voiceId) ? saved.voiceId : (voices.some((voice) => voiceKey(voice) === current) ? current : '');
   if (note) note.textContent = voices.length
     ? L(`Дастрас: ${voices.length} овози чинӣ дар ин дастгоҳ.`, `Доступно китайских голосов на устройстве: ${voices.length}.`)
-    : L('Браузер ҳоло рӯйхати овозҳои чиниро надод. Танзимоти овозро дар Chrome санҷед ё каме баъдтар аз нав кушоед.', 'Браузер пока не предоставил список китайских голосов. Проверьте голоса в Chrome или откройте настройки позже.');
+    : L('Microsoft Azure ҳоло танзим нашудааст, браузер низ рӯйхати овозҳои чиниро надод.', 'Microsoft Azure пока не настроен, а браузер не предоставил список китайских голосов.');
+}
+async function loadAzureVoices() {
+  try {
+    const response = await fetch('/api/tts/voices', { credentials: 'same-origin' });
+    if (!response.ok) throw new Error('TTS_NOT_READY');
+    const data = await response.json();
+    azureVoices = Array.isArray(data.voices) ? data.voices : [];
+    azureSpeechReady = Boolean(data.enabled && azureVoices.length);
+  } catch {
+    azureVoices = [];
+    azureSpeechReady = false;
+  }
+  refreshVoiceControls();
 }
 function refreshVoiceControlsWhenReady() {
   refreshVoiceControls();
@@ -348,6 +369,8 @@ function refreshVoiceControlsWhenReady() {
   }, delay));
 }
 let baoAudio = null;
+let azureVoices = [];
+let azureSpeechReady = false;
 let baoVoiceBusy = false;
 let baoVoiceNoticeShown = false;
 let baoVoiceLastTap = 0;
@@ -418,8 +441,43 @@ async function playVoice(text, audioUrl = '', button = null, rate = null) {
       ));
       return false;
     }
-    const voices = await waitForChineseVoices();
     const settings = getVoiceSettings();
+    if (azureSpeechReady) {
+      try {
+        const requested = settings.voiceId.startsWith('azure:') ? settings.voiceId.slice(6) : '';
+        const selected = azureVoices.find((voice) => voice.id === requested)
+          || azureVoices.find((voice) => voice.id === 'zh-CN-XiaoxiaoNeural')
+          || azureVoices[0];
+        if (selected) {
+          const response = await fetch('/api/tts/synthesize', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, voice: selected.id, rate: Number(rate) || settings.rate, pitch: settings.pitch }),
+          });
+          if (!response.ok) throw new Error('AZURE_TTS_FAILED');
+          const blob = await response.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          const audio = new Audio(objectUrl);
+          baoAudio = audio;
+          try {
+            await new Promise((resolve, reject) => {
+              audio.addEventListener('ended', resolve, { once: true });
+              audio.addEventListener('error', () => reject(new Error('AUDIO_PLAY_FAILED')), { once: true });
+              const result = audio.play();
+              if (result && typeof result.catch === 'function') result.catch(reject);
+            });
+            return true;
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+            baoAudio = null;
+          }
+        }
+      } catch (error) {
+        if (error?.message === 'AZURE_TTS_FAILED') throw error;
+        // Network or provider unavailable: continue with the device voice as a fallback.
+      }
+    }
+    const voices = await waitForChineseVoices();
     const voice = bestChineseVoice(voices);
     await new Promise((resolve, reject) => {
       const u = new SpeechSynthesisUtterance(text);
@@ -808,7 +866,7 @@ async function render(opts = {}) {
     html = `<div class="page-head"><div><div class="eyebrow">BAO CHINESE</div><h1>${L('Хатогӣ', 'Ошибка')}</h1></div></div>${errorHTML(errMsg(error))}`;
   }
   app.innerHTML = shell(html, routeName());
-  if (r.name === 'profile') refreshVoiceControlsWhenReady();
+  if (r.name === 'profile') { refreshVoiceControlsWhenReady(); loadAzureVoices(); }
   if (opts.keepScroll) window.scrollTo(0, window.scrollY); else window.scrollTo(0, 0);
 }
 
