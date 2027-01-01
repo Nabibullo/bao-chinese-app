@@ -3100,6 +3100,7 @@ function bindGlobal() {
 /* ---------- init ---------- */
 async function init() {
   bindGlobal();
+  loadAzureVoices();
   if ('speechSynthesis' in window) {
     window.speechSynthesis.getVoices();
     window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoiceControls);
