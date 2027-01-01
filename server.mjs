@@ -8,7 +8,7 @@ import {
   getSubscription, hasPremiumAccess, getCurriculumOverview, getLessonRow, getLessonInfo, buildLessonExercises, completeLesson,
   getGuestLessons, buildGuestLessonExercises, completeGuestLesson,
   listVocabulary, getVocabularyById, updateVocabulary, importVocabularyRows, getNotifications, markNotificationsRead, getUserStats,
-  listFlashcardReviews, saveFlashcardReview, getLessonDraft, saveLessonDraft, deleteLessonDraft,
+  listFlashcardReviews, saveFlashcardReview, getLessonDraft, saveLessonDraft, deleteLessonDraft, getActiveLessonDraft,
   adminOverview, adminPayments, adminSubscriptions, adminPayouts, upsertPayout, adminUsers, adminVocabularyCounts, adminListLessons, setLessonAccess,
   normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode, getMembership, manualPaymentConfig,
   adminStudents, adminStudentDetail, adminActivatePremium, adminDeactivatePremium, adminSetPremiumExpiry, adminExtendSubscription,
@@ -339,6 +339,7 @@ route('POST', '/api/guest/lessons/:id/complete', async (ctx) => {
 
 /* --- learning --- */
 route('GET', '/api/curriculum', async (ctx) => getCurriculumOverview(ctx.user), { auth: true });
+route('GET', '/api/lesson-drafts/active', async (ctx) => ({ draft: getActiveLessonDraft(ctx.user.id) }), { auth: true });
 route('GET', '/api/lessons/:id/draft', async (ctx) => ({ draft: getLessonDraft(ctx.user.id, Number(ctx.params.id)) }), { auth: true });
 route('PUT', '/api/lessons/:id/draft', async (ctx) => {
   const lesson = getLessonRow(Number(ctx.params.id));
