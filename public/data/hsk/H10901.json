@@ -1,0 +1,723 @@
+{
+  "id": "H10901",
+  "title": "HSK 1 模拟考试 01",
+  "curriculum": "HSK 2.0",
+  "level": 1,
+  "totalQuestions": 40,
+  "pointsPerQuestion": 5,
+  "timerMinutes": 32,
+  "sections": {
+    "listening": {
+      "title": "听力",
+      "minutes": 15,
+      "questions": 20
+    },
+    "reading": {
+      "title": "阅读",
+      "minutes": 17,
+      "questions": 20
+    }
+  },
+  "audio": {
+    "src": "/assets/hsk/H10901.mp3",
+    "status": "pending_upload"
+  },
+  "questions": [
+    {
+      "id": 1,
+      "section": "listening",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第1题：听录音，判断录音内容是否与图片相符。",
+      "correct": "true",
+      "page": 2,
+      "transcript": "打电话",
+      "visual": "男子正在打电话"
+    },
+    {
+      "id": 2,
+      "section": "listening",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第2题：听录音，判断录音内容是否与图片相符。",
+      "correct": "false",
+      "page": 2,
+      "transcript": "我和儿子",
+      "visual": "女子和小女孩站在一起"
+    },
+    {
+      "id": 3,
+      "section": "listening",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第3题：听录音，判断录音内容是否与图片相符。",
+      "correct": "false",
+      "page": 2,
+      "transcript": "开车",
+      "visual": "女子骑自行车"
+    },
+    {
+      "id": 4,
+      "section": "listening",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第4题：听录音，判断录音内容是否与图片相符。",
+      "correct": "false",
+      "page": 2,
+      "transcript": "吃米饭",
+      "visual": "女子喝牛奶"
+    },
+    {
+      "id": 5,
+      "section": "listening",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第5题：听录音，判断录音内容是否与图片相符。",
+      "correct": "true",
+      "page": 2,
+      "transcript": "下雨了",
+      "visual": "两个人共用一把雨伞"
+    },
+    {
+      "id": 6,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第6题：听录音，从图片 A、B、C 中选择正确的一项。",
+      "correct": "A",
+      "page": 3,
+      "transcript": "今天天气很冷。",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": 7,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第7题：听录音，从图片 A、B、C 中选择正确的一项。",
+      "correct": "A",
+      "page": 3,
+      "transcript": "现在是十点十分。",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": 8,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第8题：听录音，从图片 A、B、C 中选择正确的一项。",
+      "correct": "C",
+      "page": 3,
+      "transcript": "她后面有几个人。",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": 9,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第9题：听录音，从图片 A、B、C 中选择正确的一项。",
+      "correct": "A",
+      "page": 4,
+      "transcript": "我今年12岁了。",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": 10,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第10题：听录音，从图片 A、B、C 中选择正确的一项。",
+      "correct": "C",
+      "page": 4,
+      "transcript": "他下个月去中国。",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": 11,
+      "section": "listening",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第11题：听对话，从图片 A–F 中选择对应的一项。",
+      "correct": "D",
+      "page": 5,
+      "transcript": "男：你看见我的小猫了吗？ 女：在那儿，在椅子上。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "母亲和孩子",
+        "B": "手里拿着钱包",
+        "C": "男女握手",
+        "D": "猫坐在椅子上",
+        "E": "两个人一起看书",
+        "F": "孩子坐在汽车里挥手"
+      }
+    },
+    {
+      "id": 12,
+      "section": "listening",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第12题：听对话，从图片 A–F 中选择对应的一项。",
+      "correct": "B",
+      "page": 5,
+      "transcript": "女：我们中午去买，好吗？ 男：你看，我没钱了。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "母亲和孩子",
+        "B": "手里拿着钱包",
+        "C": "男女握手",
+        "D": "猫坐在椅子上",
+        "E": "两个人一起看书",
+        "F": "孩子坐在汽车里挥手"
+      }
+    },
+    {
+      "id": 13,
+      "section": "listening",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第13题：听对话，从图片 A–F 中选择对应的一项。",
+      "correct": "A",
+      "page": 5,
+      "transcript": "男：你住在哪儿？ 女：我和妈妈都住在一零二。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "母亲和孩子",
+        "B": "手里拿着钱包",
+        "C": "男女握手",
+        "D": "猫坐在椅子上",
+        "E": "两个人一起看书",
+        "F": "孩子坐在汽车里挥手"
+      }
+    },
+    {
+      "id": 14,
+      "section": "listening",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第14题：听对话，从图片 A–F 中选择对应的一项。",
+      "correct": "E",
+      "page": 5,
+      "transcript": "女：这个汉字怎么读？ 男：对不起，我不会。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "母亲和孩子",
+        "B": "手里拿着钱包",
+        "C": "男女握手",
+        "D": "猫坐在椅子上",
+        "E": "两个人一起看书",
+        "F": "孩子坐在汽车里挥手"
+      }
+    },
+    {
+      "id": 15,
+      "section": "listening",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第15题：听对话，从图片 A–F 中选择对应的一项。",
+      "correct": "F",
+      "page": 5,
+      "transcript": "男：谢谢你们！ 女：不客气。再见。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "母亲和孩子",
+        "B": "手里拿着钱包",
+        "C": "男女握手",
+        "D": "猫坐在椅子上",
+        "E": "两个人一起看书",
+        "F": "孩子坐在汽车里挥手"
+      }
+    },
+    {
+      "id": 16,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第16题：听录音，选择正确答案。",
+      "correct": "B",
+      "page": 6,
+      "transcript": "我的电脑在他的桌子上。问：那是谁的电脑？",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ],
+      "optionText": "A 他的；B 我的；C 同学的"
+    },
+    {
+      "id": 17,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第17题：听录音，选择正确答案。",
+      "correct": "B",
+      "page": 6,
+      "transcript": "今天星期四，我们明天去看电影。问：我们什么时候去看电影？",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ],
+      "optionText": "A 星期三；B 星期五；C 星期六"
+    },
+    {
+      "id": 18,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第18题：听录音，选择正确答案。",
+      "correct": "C",
+      "page": 6,
+      "transcript": "他是老师，他有50个学生。问：他有多少个学生？",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ],
+      "optionText": "A 5；B 15；C 50"
+    },
+    {
+      "id": 19,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第19题：听录音，选择正确答案。",
+      "correct": "C",
+      "page": 6,
+      "transcript": "小姐，你好，你这儿有杯子吗？问：他想买什么？",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ],
+      "optionText": "A 茶；B 苹果；C 杯子"
+    },
+    {
+      "id": 20,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第20题：听录音，选择正确答案。",
+      "correct": "B",
+      "page": 6,
+      "transcript": "这是你的朋友吗？很漂亮。问：朋友怎么样？",
+      "options": [
+        "A",
+        "B",
+        "C"
+      ],
+      "optionText": "A 爱学习；B 很漂亮；C 想回家"
+    },
+    {
+      "id": 21,
+      "section": "reading",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第21题：图片与词语是否相符？ 写 (xiě)",
+      "correct": "true",
+      "page": 7,
+      "visual": "学生在桌前写字"
+    },
+    {
+      "id": 22,
+      "section": "reading",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第22题：图片与词语是否相符？ 听 (tīng)",
+      "correct": "true",
+      "page": 7,
+      "visual": "女子戴着耳机听"
+    },
+    {
+      "id": 23,
+      "section": "reading",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第23题：图片与词语是否相符？ 菜 (cài)",
+      "correct": "false",
+      "page": 7,
+      "visual": "图片中是一杯茶"
+    },
+    {
+      "id": 24,
+      "section": "reading",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第24题：图片与词语是否相符？ 他 (tā)",
+      "correct": "false",
+      "page": 7,
+      "visual": "图片中是一位女性"
+    },
+    {
+      "id": 25,
+      "section": "reading",
+      "part": 1,
+      "type": "boolean",
+      "prompt": "第25题：图片与词语是否相符？ 狗 (gǒu)",
+      "correct": "true",
+      "page": 7,
+      "visual": "图片中是一只狗"
+    },
+    {
+      "id": 26,
+      "section": "reading",
+      "part": 2,
+      "type": "matching",
+      "prompt": "第26题：你好，我能吃一块儿吗？",
+      "correct": "D",
+      "page": 8,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "双手拿着礼物盒",
+        "B": "女孩打电话",
+        "C": "女子端着水果",
+        "D": "男子吃东西",
+        "E": "女子看书",
+        "F": "两名女子挑选衣服"
+      }
+    },
+    {
+      "id": 27,
+      "section": "reading",
+      "part": 2,
+      "type": "matching",
+      "prompt": "第27题：她们在买衣服呢。",
+      "correct": "F",
+      "page": 8,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "双手拿着礼物盒",
+        "B": "女孩打电话",
+        "C": "女子端着水果",
+        "D": "男子吃东西",
+        "E": "女子看书",
+        "F": "两名女子挑选衣服"
+      }
+    },
+    {
+      "id": 28,
+      "section": "reading",
+      "part": 2,
+      "type": "matching",
+      "prompt": "第28题：天气太热了，多吃些水果。",
+      "correct": "C",
+      "page": 8,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "双手拿着礼物盒",
+        "B": "女孩打电话",
+        "C": "女子端着水果",
+        "D": "男子吃东西",
+        "E": "女子看书",
+        "F": "两名女子挑选衣服"
+      }
+    },
+    {
+      "id": 29,
+      "section": "reading",
+      "part": 2,
+      "type": "matching",
+      "prompt": "第29题：来，我们看看里面是什么东西。",
+      "correct": "A",
+      "page": 8,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "双手拿着礼物盒",
+        "B": "女孩打电话",
+        "C": "女子端着水果",
+        "D": "男子吃东西",
+        "E": "女子看书",
+        "F": "两名女子挑选衣服"
+      }
+    },
+    {
+      "id": 30,
+      "section": "reading",
+      "part": 2,
+      "type": "matching",
+      "prompt": "第30题：喂，你睡觉了吗？",
+      "correct": "B",
+      "page": 8,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "visuals": {
+        "A": "双手拿着礼物盒",
+        "B": "女孩打电话",
+        "C": "女子端着水果",
+        "D": "男子吃东西",
+        "E": "女子看书",
+        "F": "两名女子挑选衣服"
+      }
+    },
+    {
+      "id": 31,
+      "section": "reading",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第31题：那个人是谁？",
+      "correct": "C",
+      "page": 9,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "optionText": "A 医院；B 下雨了；C 我不认识她；D 7岁；E 下个月；F 好的，谢谢！"
+    },
+    {
+      "id": 32,
+      "section": "reading",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第32题：他女儿多大了？",
+      "correct": "D",
+      "page": 9,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "optionText": "A 医院；B 下雨了；C 我不认识她；D 7岁；E 下个月；F 好的，谢谢！"
+    },
+    {
+      "id": 33,
+      "section": "reading",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第33题：你的同学在哪儿工作？",
+      "correct": "A",
+      "page": 9,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "optionText": "A 医院；B 下雨了；C 我不认识她；D 7岁；E 下个月；F 好的，谢谢！"
+    },
+    {
+      "id": 34,
+      "section": "reading",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第34题：昨天上午天气怎么样？",
+      "correct": "B",
+      "page": 9,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "optionText": "A 医院；B 下雨了；C 我不认识她；D 7岁；E 下个月；F 好的，谢谢！"
+    },
+    {
+      "id": 35,
+      "section": "reading",
+      "part": 3,
+      "type": "matching",
+      "prompt": "第35题：爸爸什么时候来北京呢？",
+      "correct": "E",
+      "page": 9,
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "optionText": "A 医院；B 下雨了；C 我不认识她；D 7岁；E 下个月；F 好的，谢谢！"
+    },
+    {
+      "id": 36,
+      "section": "reading",
+      "part": 4,
+      "type": "cloze",
+      "prompt": "第36题：昨天是8（□）19日。",
+      "correct": "F",
+      "page": 10,
+      "options": [
+        "A 坐",
+        "B 前面",
+        "C 没关系",
+        "D 名字",
+        "E 汉语",
+        "F 月"
+      ]
+    },
+    {
+      "id": 37,
+      "section": "reading",
+      "part": 4,
+      "type": "cloze",
+      "prompt": "第37题：那个饭馆儿在火车站（□）。",
+      "correct": "B",
+      "page": 10,
+      "options": [
+        "A 坐",
+        "B 前面",
+        "C 没关系",
+        "D 名字",
+        "E 汉语",
+        "F 月"
+      ]
+    },
+    {
+      "id": 38,
+      "section": "reading",
+      "part": 4,
+      "type": "cloze",
+      "prompt": "第38题：你会说（□）吗？",
+      "correct": "E",
+      "page": 10,
+      "options": [
+        "A 坐",
+        "B 前面",
+        "C 没关系",
+        "D 名字",
+        "E 汉语",
+        "F 月"
+      ]
+    },
+    {
+      "id": 39,
+      "section": "reading",
+      "part": 4,
+      "type": "cloze",
+      "prompt": "第39题：在，请（□），我去叫他。",
+      "correct": "A",
+      "page": 10,
+      "options": [
+        "A 坐",
+        "B 前面",
+        "C 没关系",
+        "D 名字",
+        "E 汉语",
+        "F 月"
+      ]
+    },
+    {
+      "id": 40,
+      "section": "reading",
+      "part": 4,
+      "type": "cloze",
+      "prompt": "第40题：对不起，我不会做饭。（□），我会。",
+      "correct": "C",
+      "page": 10,
+      "options": [
+        "A 坐",
+        "B 前面",
+        "C 没关系",
+        "D 名字",
+        "E 汉语",
+        "F 月"
+      ]
+    }
+  ],
+  "answerKeySource": "H10901.pdf, page 14",
+  "notes": [
+    "Questions and answer key transcribed from the supplied H10901 PDF.",
+    "Listening transcript is taken from PDF pages 11–13.",
+    "Digital timer is 15 minutes listening + 17 minutes reading; 3-minute paper answer-sheet and 5-minute registration periods are excluded."
+  ]
+}
