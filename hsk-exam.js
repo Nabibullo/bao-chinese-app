@@ -392,7 +392,7 @@
     const exam = await loadHsk4Exam();
     if (route.name === 'exam') {
       return header('HSK 4 · Экзамены', 'Официальный формат HSK 2.0 · H41001', '#/exam') +
-        '<div class="hsk-level-summary card"><div><span class="eyebrow">HSK 2.0</span><h2>HSK 4</h2><p class="soft">听力 · 阅读 · 书写</p></div><div class="hsk-summary-time"><b>90</b><span>минут</span></div></div>' +
+        '<div class="hsk-level-summary card"><div><span class="eyebrow">HSK 2.0</span><h2>HSK 4</h2><p class="soft">听力 · 阅读 · 书写</p></div><div class="hsk-summary-time"><b>105</b><span>минут</span></div></div>' +
         '<div class="hsk-exam-list"><a class="hsk-exam-card card" href="#/exam-detail/H41001"><div class="hsk-exam-number">01</div><div class="grow"><b>HSK 4 模拟考试 01</b><span>H41001 · 100 вопросов · 105 мин.</span><small>Listening · Reading · Writing</small></div><span class="hsk-card-arrow">›</span></a></div>';
     }
     if (route.name === 'exam-detail') {
@@ -400,7 +400,7 @@
         '<section class="hsk-exam-detail card"><div class="hsk-detail-icon">📝</div><div class="eyebrow">EXAM SAMPLE · H41001</div><h2>HSK 4 模拟考试 01</h2><div class="hsk-stats"><div><b>100</b><span>Вопросов</span></div><div><b>105 мин.</b><span>Время</span></div><div><b>300</b><span>Баллов</span></div></div><div class="hsk-detail-sections"><span>🎧 听力 · 45 · 30 min</span><span>📖 阅读 · 40 · 40 min</span><span>✍️ 书写 · 15 · 25 min</span></div><div class="notice blue hsk-notice"><span>ℹ️</span><div>Вопросы и ключи перенесены из H41001. Оригинальное аудио H41001 подключено. Для аудирования доступен текстовый режим с озвучиванием устройства; задания с картинками A–F пока требуют оригинальный PDF.</div></div><button class="btn btn-primary btn-lg btn-block" data-hsk4-action="start">开始考试 · Начать экзамен</button></section>';
     }
     const attempt = readHsk4Attempt();
-    if (!attempt) return '<section class="card hsk-exam-detail"><h2>Экзамен не найден</h2><a class="btn btn-primary" href="#/exam/3">К списку экзаменов</a></section>';
+    if (!attempt) return '<section class="card hsk-exam-detail"><h2>Экзамен не найден</h2><a class="btn btn-primary" href="#/exam/4">К списку экзаменов</a></section>';
     const reviewMode = route.name === 'exam-result' || Boolean(attempt.submittedAt);
     if (reviewMode) {
       if (hsk4Ticker) clearInterval(hsk4Ticker); hsk4Ticker = null;
@@ -409,7 +409,7 @@
       const pct = Math.round(attempt.correct / 100 * 100);
       const sectionCount = function (name) { return qs.filter(function (q) { return q.section === name && reviews[q.id] && reviews[q.id].isCorrect; }).length; };
       return header('HSK 4 · 成绩报告', 'H41001 · ' + new Date(attempt.submittedAt).toLocaleString(), '#/exam/3') +
-        '<section class="hsk-result-hero card"><div class="hsk-result-score">' + attempt.score + '<small>/ 300</small></div><h2>' + (attempt.score >= 180 ? 'Экзамен сдан' : 'Нужно повторить материал') + '</h2><p class="soft">' + attempt.correct + ' / 100 правильных ответов · ' + pct + '%</p><div class="hsk-result-bar"><span style="width:' + pct + '%"></span></div><div class="hsk-result-meta"><span>听力: ' + sectionCount('listening') + '/40</span><span>阅读: ' + sectionCount('reading') + '/30</span><span>书写: ' + sectionCount('writing') + '/10</span></div></section>' +
+        '<section class="hsk-result-hero card"><div class="hsk-result-score">' + attempt.score + '<small>/ 300</small></div><h2>' + (attempt.score >= 180 ? 'Экзамен сдан' : 'Нужно повторить материал') + '</h2><p class="soft">' + attempt.correct + ' / 100 правильных ответов · ' + pct + '%</p><div class="hsk-result-bar"><span style="width:' + pct + '%"></span></div><div class="hsk-result-meta"><span>听力: ' + sectionCount('listening') + '/45</span><span>阅读: ' + sectionCount('reading') + '/40</span><span>书写: ' + sectionCount('writing') + '/15</span></div></section>' +
         '<div class="hsk-review-list">' + qs.map(function (q) { return renderHsk4Question(q, attempt, true); }).join('') + '</div><button class="btn btn-primary btn-block" data-hsk4-action="retake">Пройти экзамен заново</button>';
     }
     startHsk4Ticker();
@@ -444,16 +444,43 @@
       const label = document.getElementById('hsk-run-count'); if (label) label.textContent = count+'/80 ответов заполнено';
     }
   });
+  document.addEventListener('click', function (event) {
+    const button = event.target.closest('[data-hsk4-action], [data-hsk4-answer]');
+    if (!button) return;
+    if (button.dataset.hsk4Action === 'start') {
+      const old = readHsk3Attempt();
+      if (old && !old.submittedAt && old.deadline > Date.now()) { location.hash = '#/exam-run/H41001'; return; }
+      saveHsk3Attempt({ examId:'H41001', startedAt:Date.now(), deadline:Date.now()+90*60*1000, answers:{}, submittedAt:null });
+      location.hash = '#/exam-run/H41001';
+    } else if (button.dataset.hsk4Action === 'submit') {
+      if (window.confirm('Завершить экзамен? После отправки ответы нельзя изменить.')) finishHsk3(false).catch(showExamError);
+    } else if (button.dataset.hsk4Action === 'retake') {
+      localStorage.removeItem(HSK3_KEY); location.hash = '#/exam-detail/H41001';
+    } else if (button.hasAttribute('data-hsk4-answer')) {
+      const a = readHsk3Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
+      a.answers = a.answers || {}; a.answers[Number(button.dataset.hsk4Answer)] = button.dataset.answer; saveHsk3Attempt(a);
+      const card = button.closest('.hsk-question-card'); if (card) card.querySelectorAll('.hsk-answer-option').forEach(function(n){n.classList.toggle('is-selected',n===button);});
+      const count = Object.keys(a.answers).length; const bar = document.querySelector('.hsk-run-progress span'); if (bar) bar.style.width = Math.round(count/100*100)+'%';
+      const label = document.getElementById('hsk-run-count'); if (label) label.textContent = count+'/100 ответов заполнено';
+    }
+  });
   document.addEventListener('input', function (event) {
     const input = event.target.closest('[data-hsk3-input]'); if (!input) return;
     const a = readHsk3Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
     a.answers = a.answers || {}; a.answers[Number(input.dataset.hsk3Input)] = input.value.trim(); saveHsk3Attempt(a);
     const label = document.getElementById('hsk-run-count'); if (label) label.textContent = Object.keys(a.answers).filter(function(k){return a.answers[k];}).length+'/80 ответов заполнено';
+  });  document.addEventListener('input', function (event) {
+    const input = event.target.closest('[data-hsk4-input]'); if (!input) return;
+    const a = readHsk3Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
+    a.answers = a.answers || {}; a.answers[Number(input.dataset.hsk4Input)] = input.value.trim(); saveHsk3Attempt(a);
+    const label = document.getElementById('hsk-run-count'); if (label) label.textContent = Object.keys(a.answers).filter(function(k){return a.answers[k];}).length+'/100 ответов заполнено';
   });
 
   async function render(route) {
     if (route.name === 'exam' && route.arg === '2') return renderHsk2(route);
     if (route.arg === '3' || route.arg === 'H31001') return renderHsk3(route);
+    if (route.arg === '4' || route.arg === 'H41001') return renderHsk4(route);
+    if ((route.name === 'exam-detail' && route.arg === 'H41001') || ((route.name === 'exam-run' || route.name === 'exam-result') && route.arg === 'H41001')) return renderHsk4(route);
     if (route.arg === '4' || route.arg === 'H41001') return renderHsk4(route);
     if ((route.name === 'exam-detail' && route.arg === 'H41001') || ((route.name === 'exam-run' || route.name === 'exam-result') && route.arg === 'H41001')) return renderHsk4(route);
     if ((route.name === 'exam-detail' && route.arg === 'H20901') || ((route.name === 'exam-run' || route.name === 'exam-result') && route.arg === 'H20901')) return renderHsk2(route);
