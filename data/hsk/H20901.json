@@ -41,7 +41,7 @@
       "part": 1,
       "type": "boolean",
       "prompt": "第2题：听录音，判断录音内容是否与图片相符。",
-      "correct": "false",
+      "correct": "true",
       "page": 2,
       "transcript": "对不起，我错了。",
       "visual": "男子向女子送花"
