@@ -273,7 +273,7 @@
     }
     return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · EXAM PREPARATION</div><h1>HSK Exam Center</h1><p class="soft">Выбери уровень и открой список пробных экзаменов.</p></div><div class="hsk-head-mark">汉语水平考试</div></div>' +
       '<div class="hsk-intro card"><div class="hsk-intro-badge">宝</div><div><b>Готов проверить свой китайский?</b><p class="soft">Первый экзамен HSK 1 уже добавлен в каталог.</p></div></div>' +
-      '<div class="hsk-level-grid">' + [1,2,3,4,5,6].map(function (n) { return '<a class="hsk-level-card card" href="#/exam/' + n + '"><div class="hsk-level-top"><span class="hsk-level-number">0' + n + '</span><span class="hsk-level-arrow">↗</span></div><h2>HSK ' + n + '</h2><span class="hsk-level-band">HSK 2.0</span><div class="hsk-level-meta"><span>📝 ' + (n === 1 ? '1 exam' : 'Coming soon') + '</span></div></a>'; }).join('') + '</div>';
+      '<div class="hsk-level-grid">' + [1,2,3,4,5,6].map(function (n) { return '<a class="hsk-level-card card" href="#/exam/' + n + '"><div class="hsk-level-top"><span class="hsk-level-number">0' + n + '</span><span class="hsk-level-arrow">↗</span></div><h2>HSK ' + n + '</h2><span class="hsk-level-band">HSK 2.0</span><div class="hsk-level-meta"><span>📝 ' + (n <= 2 ? '1 exam' : 'Coming soon') + '</span></div></a>'; }).join('') + '</div>';
   }
   document.addEventListener('click', function (event) {
     const button = event.target.closest('[data-hsk2-action]');
