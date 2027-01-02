@@ -102,7 +102,7 @@
     const isResult = route.name === 'exam-result';
     const isHistory = route.name === 'exam-history';
     if (isHistory) {
-      const response = await fetch('/api/exams/history', { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch('/api/exam-attempts', { credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) throw new Error('HSK_HISTORY_NOT_FOUND');
       const data = await response.json();
       const rows = data.attempts || [];
