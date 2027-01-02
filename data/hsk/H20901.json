@@ -629,7 +629,7 @@
       "section": "reading",
       "part": 1,
       "type": "matching",
-      "prompt": "第36题：读句子，从图片 A–F 中选择对应的一项。",
+      "prompt": "第36题：读句子，从图片 A–F 中选择对应的一项。给您介绍一下，这是我们公司的李先生。",
       "correct": "F",
       "page": 8,
       "options": [
@@ -654,7 +654,7 @@
       "section": "reading",
       "part": 1,
       "type": "matching",
-      "prompt": "第37题：读句子，从图片 A–F 中选择对应的一项。",
+      "prompt": "第37题：读句子，从图片 A–F 中选择对应的一项。看书时间长了，眼睛得休息休息。",
       "correct": "E",
       "page": 8,
       "options": [
@@ -679,7 +679,7 @@
       "section": "reading",
       "part": 1,
       "type": "matching",
-      "prompt": "第38题：读句子，从图片 A–F 中选择对应的一项。",
+      "prompt": "第38题：读句子，从图片 A–F 中选择对应的一项。那是我孩子，她爱跳舞。",
       "correct": "C",
       "page": 8,
       "options": [
@@ -704,7 +704,7 @@
       "section": "reading",
       "part": 1,
       "type": "matching",
-      "prompt": "第39题：读句子，从图片 A–F 中选择对应的一项。",
+      "prompt": "第39题：读句子，从图片 A–F 中选择对应的一项。今天下雪了，天气很冷。",
       "correct": "B",
       "page": 8,
       "options": [
@@ -729,7 +729,7 @@
       "section": "reading",
       "part": 1,
       "type": "matching",
-      "prompt": "第40题：读句子，从图片 A–F 中选择对应的一项。",
+      "prompt": "第40题：读句子，从图片 A–F 中选择对应的一项。因为我不会游泳，所以，小鱼，你好！",
       "correct": "A",
       "page": 8,
       "options": [
