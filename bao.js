@@ -841,6 +841,13 @@ function routeName() {
   return { learn: 'home', lesson: 'home', admin: 'admin', premium: 'premium', profile: 'profile', vocab: 'vocab', cards: 'cards', exam: 'exam', 'exam-detail': 'exam', 'exam-run': 'exam', 'exam-result': 'exam', 'exam-history': 'exam', home: 'home' }[n] || 'home';
 }
 function navigate(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+async function renderHskExamRoute(route) {
+  if (typeof window.renderHskCenter !== 'function') {
+    await import('/hsk-exam.js?boot=' + Date.now());
+  }
+  if (typeof window.renderHskCenter !== 'function') throw new Error('HSK_EXAM_MODULE_NOT_READY');
+  return window.renderHskCenter(route);
+}
 async function render(opts = {}) {
   if (!state.me && !state.guest) { renderAuth(); return; }
   if (state.guest) {
@@ -855,7 +862,7 @@ async function render(opts = {}) {
   let html = '';
   try {
     if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'cards', 'exam', 'exam-detail', 'exam-run', 'exam-result', 'exam-history', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
-    else if (r.name === 'exam' || r.name === 'exam-detail' || r.name === 'exam-run' || r.name === 'exam-result' || r.name === 'exam-history') html = await window.renderHskCenter(r);
+    else if (r.name === 'exam' || r.name === 'exam-detail' || r.name === 'exam-run' || r.name === 'exam-result' || r.name === 'exam-history') html = await renderHskExamRoute(r);
     else if (r.name === 'learn') html = await screenLearn(r.arg);
     else if (r.name === 'lesson') html = await screenLesson(r.arg);
     else if (r.name === 'vocab') html = await screenVocab();
@@ -864,8 +871,12 @@ async function render(opts = {}) {
     else if (r.name === 'profile') html = await screenProfile();
     else if (r.name === 'admin') html = await screenAdmin();
   } catch (error) {
+    console.error('[Bao render error]', r.name, error);
     if (error.code === 'UNAUTHENTICATED') { state.me = null; renderAuth(); return; }
-    html = `<div class="page-head"><div><div class="eyebrow">BAO CHINESE</div><h1>${L('Хатогӣ', 'Ошибка')}</h1></div></div>${errorHTML(errMsg(error))}`;
+    const message = ['exam', 'exam-detail', 'exam-run', 'exam-result', 'exam-history'].includes(r.name)
+      ? (error?.message || error?.code || 'HSK_EXAM_LOAD_FAILED')
+      : errMsg(error);
+    html = `<div class="page-head"><div><div class="eyebrow">BAO CHINESE</div><h1>${L('Хатогӣ', 'Ошибка')}</h1></div></div>${errorHTML(message)}`;
   }
   app.innerHTML = shell(html, routeName());
   if (r.name === 'profile') { refreshVoiceControlsWhenReady(); loadAzureVoices(); }
