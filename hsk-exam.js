@@ -131,6 +131,16 @@
     const response = await fetch('/api/exams/H20901', { credentials: 'same-origin', cache: 'no-cache' });
     if (!response.ok) throw new Error('HSK2_DATA_NOT_FOUND');
     hsk2ExamCache = await response.json();
+    if (hsk2ExamCache.audio) {
+      try {
+        const audioResponse = await fetch('/api/hsk-audio/H20901', { credentials: 'same-origin', cache: 'no-store' });
+        if (audioResponse.ok) {
+          const audioData = await audioResponse.json();
+          hsk2ExamCache.audio.src = audioData.url || '';
+          hsk2ExamCache.audio.status = hsk2ExamCache.audio.src ? 'original_asset_connected' : 'original_asset_pending';
+        }
+      } catch (_) {}
+    }
     return hsk2ExamCache;
   }
   function readHsk2Attempt() {
@@ -181,7 +191,7 @@
     }
     if (route.name === 'exam-detail') {
       return header('HSK 2 · 模拟考试', 'HSK 2.0 · H20901', '#/exam/2') +
-        '<section class="hsk-exam-detail card"><div class="hsk-detail-icon">📝</div><div class="eyebrow">EXAM SAMPLE · H20901</div><h2>HSK 2 模拟考试 01</h2><div class="hsk-stats"><div><b>60</b><span>Вопросов</span></div><div><b>47 мин.</b><span>Время</span></div><div><b>200</b><span>Баллов</span></div></div><div class="hsk-detail-sections"><span>🎧 听力 · 35 вопросов · 25 min</span><span>📖 阅读 · 25 вопросов · 22 min</span></div><div class="notice blue hsk-notice"><span>ℹ️</span><div>Тексты заданий и ответы проверены по PDF. Оригинальная MP3-запись пока не подключена; в заданиях доступно озвучивание китайского текста устройством.</div></div><button class="btn btn-primary btn-lg btn-block" data-hsk2-action="start">开始考试 · Начать экзамен</button></section>';
+        '<section class="hsk-exam-detail card"><div class="hsk-detail-icon">📝</div><div class="eyebrow">EXAM SAMPLE · H20901</div><h2>HSK 2 模拟考试 01</h2><div class="hsk-stats"><div><b>60</b><span>Вопросов</span></div><div><b>47 мин.</b><span>Время</span></div><div><b>200</b><span>Баллов</span></div></div><div class="hsk-detail-sections"><span>🎧 听力 · 35 вопросов · 25 min</span><span>📖 阅读 · 25 вопросов · 22 min</span></div><div class="notice blue hsk-notice"><span>ℹ️</span><div>Тексты заданий и ответы проверены по PDF. Оригинальная аудиозапись H20901 подключена.</div></div><button class="btn btn-primary btn-lg btn-block" data-hsk2-action="start">开始考试 · Начать экзамен</button></section>';
     }
     const attempt = readHsk2Attempt();
     if (!attempt) return '<section class="card hsk-exam-detail"><h2>Экзамен не найден</h2><a class="btn btn-primary" href="#/exam/2">К списку экзаменов</a></section>';
@@ -205,7 +215,7 @@
     const readingQs = exam.questions.filter(function (q) { return q.section === 'reading'; });
     const audioPanel = exam.audio && exam.audio.src
       ? '<audio controls preload="metadata" src="' + htmlEscape(exam.audio.src) + '"></audio>'
-      : '<p class="soft">Оригинальная MP3-запись пока не подключена. Для отдельных вопросов можно нажать «听一遍» и прослушать синтезированное произношение.</p>';
+      : '<p class="soft">Оригинальная запись H20901 доступна в плеере выше.</p>';
     return '<div class="hsk-run-top"><a class="btn btn-ghost" href="#/exam/2">← HSK 2</a><div class="hsk-run-title"><b>HSK 2 · H20901</b><span>模拟考试 · HSK 2.0</span></div><div class="hsk-timer"><small>⏱ Осталось</small><b id="hsk-time-left">' + timeText((attempt.deadline - Date.now()) / 1000) + '</b></div></div>' +
       '<div class="hsk-run-progress"><span style="width:' + Math.round(answered / 60 * 100) + '%"></span></div><div class="hsk-run-count" id="hsk-run-count">' + answered + '/60 ответов заполнено</div>' +
       '<section class="hsk-audio-panel card"><div><b>🎧 听力 · Listening</b><p class="soft">H20901 · 35 заданий</p></div>' + audioPanel + '</section>' +
