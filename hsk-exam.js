@@ -106,7 +106,7 @@
     const done = Boolean(attempt.answers[q.id]);
     let extra = '';
     if (q.visual) extra += '<div class="hsk-visual-note">🖼️ ' + htmlEscape(q.visual) + '</div>';
-    if (q.page) extra += '<details class="hsk-source-page"><summary>Открыть оригинальное изображение задания · стр. ' + Number(q.page) + '</summary><iframe loading="lazy" title="Оригинальная страница H10901" src="https://admin.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf#page=' + Number(q.page) + '&toolbar=0&navpanes=0"></iframe><a target="_blank" rel="noopener noreferrer" href="https://admin.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf#page=' + Number(q.page) + '">Открыть PDF отдельно</a></details>');
+    if (q.page) extra += '<details class="hsk-source-page"><summary>Открыть оригинальное изображение задания · стр. ' + Number(q.page) + '</summary><iframe loading="lazy" title="Оригинальная страница H10901" src="https://admin.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf#page=' + Number(q.page) + '&toolbar=0&navpanes=0"></iframe><a target="_blank" rel="noopener noreferrer" href="https://admin.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf#page=' + Number(q.page) + '">Открыть PDF отдельно</a></details>';
     if (q.visuals) extra += '<div class="hsk-visual-options">' + Object.keys(q.visuals).map(function (k) {
       return '<span><b>' + k + '</b> ' + htmlEscape(q.visuals[k]) + '</span>';
     }).join('') + '</div>';
