@@ -158,7 +158,7 @@ route('GET', '/api/exams/:examId', async (ctx) => {
     id: exam.id, title: exam.title, curriculum: exam.curriculum, level: exam.level,
     totalQuestions: exam.totalQuestions, pointsPerQuestion: exam.pointsPerQuestion,
     timerMinutes: exam.timerMinutes, sections: exam.sections, audio: exam.audio,
-    questions: exam.questions.map(({ correct, transcript, ...question }) => question),
+    questions: exam.questions.map(({ correct, ...question }) => question),
   };
 });
 route('GET', '/api/exam-attempts', async (ctx) => ({
