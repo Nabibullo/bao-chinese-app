@@ -517,6 +517,7 @@
   }
   function renderHsk5Question(q, attempt, review) {
     const selected = attempt.answers[q.id] || '';
+    const optionLabels = Object.fromEntries(String(q.optionText || '').split(';').map(function (item) { const i = item.indexOf(' '); return i > 0 ? [item.slice(0, i), item.slice(i + 1)] : ['', '']; }).filter(function (item) { return item[0]; }));
     const writing = q.section === 'writing';
     let body = '';
     if (writing) {
@@ -524,7 +525,7 @@
     } else {
       body = '<div class="hsk-answer-options ' + (q.type === 'boolean' ? 'is-binary' : '') + '">' + (q.options || []).map(function (value) {
         const key = q.type === 'boolean' ? value : value.split(' ')[0];
-        const label = q.type === 'boolean' ? (value === 'true' ? '✓ Верно / 对' : '✕ Неверно / 错') : value;
+        const label = q.type === 'boolean' ? (value === 'true' ? '✓ Верно / 对' : '✕ Неверно / 错') : (optionLabels[value] || value);
         const chosen = selected === key;
         return '<button type="button" class="hsk-answer-option ' + (chosen ? 'is-selected ' : '') + (review && q.correct === key ? 'is-correct ' : '') + (review && chosen && q.correct !== key ? 'is-wrong' : '') + '"' +
           (review ? ' disabled' : ' data-hsk5-answer="' + q.id + '" data-answer="' + htmlEscape(key) + '"') + '><span class="hsk-option-key">' + htmlEscape(key) + '</span><span>' + htmlEscape(label) + '</span></button>';
