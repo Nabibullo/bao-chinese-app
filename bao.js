@@ -838,7 +838,7 @@ function routeParts() {
 }
 function routeName() {
   const n = routeParts().name;
-  return { learn: 'home', lesson: 'home', admin: 'admin', premium: 'premium', profile: 'profile', vocab: 'vocab', cards: 'cards', exam: 'exam', 'exam-detail': 'exam', home: 'home' }[n] || 'home';
+  return { learn: 'home', lesson: 'home', admin: 'admin', premium: 'premium', profile: 'profile', vocab: 'vocab', cards: 'cards', exam: 'exam', 'exam-detail': 'exam', 'exam-run': 'exam', 'exam-result': 'exam', home: 'home' }[n] || 'home';
 }
 function navigate(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 async function render(opts = {}) {
@@ -854,8 +854,8 @@ async function render(opts = {}) {
   app.innerHTML = shell(loadingHTML(), routeName());
   let html = '';
   try {
-    if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'cards', 'exam', 'exam-detail', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
-    else if (r.name === 'exam' || r.name === 'exam-detail') html = screenExamCenter(r);
+    if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'cards', 'exam', 'exam-detail', 'exam-run', 'exam-result', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
+    else if (r.name === 'exam' || r.name === 'exam-detail' || r.name === 'exam-run' || r.name === 'exam-result') html = await window.renderHskCenter(r);
     else if (r.name === 'learn') html = await screenLearn(r.arg);
     else if (r.name === 'lesson') html = await screenLesson(r.arg);
     else if (r.name === 'vocab') html = await screenVocab();
