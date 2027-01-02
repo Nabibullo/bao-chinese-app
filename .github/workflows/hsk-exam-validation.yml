@@ -32,3 +32,5 @@ jobs:
       - name: Validate HSK 1 exam data
         run: |
           node --input-type=module -e "import fs from 'node:fs'; const exam=JSON.parse(fs.readFileSync('data/hsk/H10901.json','utf8')); const listening=exam.questions.filter(q=>q.section==='listening'); const reading=exam.questions.filter(q=>q.section==='reading'); if(exam.questions.length!==40 || listening.length!==20 || reading.length!==20) throw new Error('Expected 40 questions: 20 listening + 20 reading'); if(listening.some(q=>!q.transcript)) throw new Error('Listening question missing transcript'); if(new Set(exam.questions.map(q=>q.id)).size!==40) throw new Error('Question IDs are not unique'); console.log('HSK 1 validated: 40 questions, 20 listening transcripts, 20 reading questions.');"
+
+# Syntax and exam data validation runs on every HSK code change.
