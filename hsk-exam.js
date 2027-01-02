@@ -10,7 +10,7 @@
   }
   async function loadExam() {
     if (examCache) return examCache;
-    const response = await fetch('/data/hsk/H10901.json', { credentials: 'same-origin', cache: 'no-cache' });
+    const response = await fetch('/api/exams/H10901', { credentials: 'same-origin', cache: 'no-cache' });
     if (!response.ok) throw new Error('HSK_DATA_NOT_FOUND');
     examCache = await response.json();
     return examCache;
@@ -24,19 +24,24 @@
     return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
   }
   function stopTicker() { if (ticker) clearInterval(ticker); ticker = null; }
-  function finish(auto) {
+  async function finish(auto) {
     const attempt = readAttempt();
     if (!attempt || attempt.submittedAt) return;
-    return loadExam().then(function (exam) {
-      const correct = exam.questions.filter(function (q) { return attempt.answers[q.id] === q.correct; }).length;
-      attempt.submittedAt = Date.now();
-      attempt.correct = correct;
-      attempt.score = correct * exam.pointsPerQuestion;
-      attempt.autoSubmitted = Boolean(auto);
-      saveAttempt(attempt);
-      stopTicker();
-      location.hash = '#/exam-result/H10901';
+    const response = await fetch('/api/exams/H10901/submit', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers: attempt.answers || {} })
     });
+    const result = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(result.error || 'HSK_SUBMIT_FAILED');
+    attempt.submittedAt = Date.now();
+    attempt.correct = result.correct;
+    attempt.score = result.score;
+    attempt.review = result.review;
+    attempt.autoSubmitted = Boolean(auto);
+    saveAttempt(attempt);
+    stopTicker();
+    location.hash = '#/exam-result/H10901';
   }
   function startTicker() {
     stopTicker();
@@ -100,12 +105,15 @@
       if (isResult || attempt.submittedAt) {
         stopTicker();
         const pct = Math.round(attempt.correct / exam.totalQuestions * 100);
-        const listening = exam.questions.filter(function (q) { return q.section === 'listening' && attempt.answers[q.id] === q.correct; }).length;
-        const reading = exam.questions.filter(function (q) { return q.section === 'reading' && attempt.answers[q.id] === q.correct; }).length;
+        const reviewById = {};
+        (attempt.review || []).forEach(function (item) { reviewById[item.id] = item; });
+        const reviewQuestions = exam.questions.map(function (q) { return Object.assign({}, q, { correct: reviewById[q.id] ? reviewById[q.id].correct : '' }); });
+        const listening = reviewQuestions.filter(function (q) { return q.section === 'listening' && reviewById[q.id] && reviewById[q.id].isCorrect; }).length;
+        const reading = reviewQuestions.filter(function (q) { return q.section === 'reading' && reviewById[q.id] && reviewById[q.id].isCorrect; }).length;
         return header('HSK 1 · 成绩报告', 'H10901 · ' + new Date(attempt.submittedAt).toLocaleString(), '#/exam/1') +
           '<section class="hsk-result-hero card"><div class="hsk-result-score">' + attempt.score + '<small>/ 200</small></div><h2>' + (attempt.score >= 120 ? 'Экзамен сдан' : 'Нужно повторить материал') + '</h2><p class="soft">' + attempt.correct + ' / 40 правильных ответов · ' + pct + '%</p><div class="hsk-result-bar"><span style="width:' + pct + '%"></span></div><div class="hsk-result-meta"><span>听力: ' + listening + '/20</span><span>阅读: ' + reading + '/20</span></div></section>' +
           '<div class="hsk-review-head"><h2>Разбор ответов</h2><span>5 баллов за вопрос</span></div>' +
-          '<div class="hsk-review-list">' + exam.questions.map(function (q) { return questionCard(q, attempt, true); }).join('') + '</div>' +
+          '<div class="hsk-review-list">' + reviewQuestions.map(function (q) { return questionCard(q, attempt, true); }).join('') + '</div>' +
           '<button class="btn btn-primary btn-block" data-hsk-action="retake">Пройти экзамен заново</button>';
       }
       startTicker();
