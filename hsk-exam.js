@@ -397,7 +397,7 @@
         '<div class="hsk-exam-list"><a class="hsk-exam-card card" href="#/exam-detail/H41001"><div class="hsk-exam-number">01</div><div class="grow"><b>HSK 4 模拟考试 01</b><span>H41001 · 100 вопросов · 105 мин.</span><small>Listening · Reading · Writing</small></div><span class="hsk-card-arrow">›</span></a></div>';
     }
     if (route.name === 'exam-detail') {
-      return header('HSK 4 · 模拟考试', 'HSK 2.0 · H41001', '#/exam/3') +
+      return header('HSK 4 · 模拟考试', 'HSK 2.0 · H41001', '#/exam/4') +
         '<section class="hsk-exam-detail card"><div class="hsk-detail-icon">📝</div><div class="eyebrow">EXAM SAMPLE · H41001</div><h2>HSK 4 模拟考试 01</h2><div class="hsk-stats"><div><b>100</b><span>Вопросов</span></div><div><b>105 мин.</b><span>Время</span></div><div><b>300</b><span>Баллов</span></div></div><div class="hsk-detail-sections"><span>🎧 听力 · 45 · 30 min</span><span>📖 阅读 · 40 · 40 min</span><span>✍️ 书写 · 15 · 25 min</span></div><div class="notice blue hsk-notice"><span>ℹ️</span><div>Вопросы и ключи перенесены из H41001. Оригинальное аудио H41001 подключено. Для аудирования доступен текстовый режим с озвучиванием устройства; задания с картинками A–F пока требуют оригинальный PDF.</div></div><button class="btn btn-primary btn-lg btn-block" data-hsk4-action="start">开始考试 · Начать экзамен</button></section>';
     }
     const attempt = readHsk4Attempt();
@@ -409,7 +409,7 @@
       const qs = exam.questions.map(function (q) { return Object.assign({}, q, { correct: reviews[q.id] ? reviews[q.id].correct : q.correct }); });
       const pct = Math.round(attempt.correct / 100 * 100);
       const sectionCount = function (name) { return qs.filter(function (q) { return q.section === name && reviews[q.id] && reviews[q.id].isCorrect; }).length; };
-      return header('HSK 4 · 成绩报告', 'H41001 · ' + new Date(attempt.submittedAt).toLocaleString(), '#/exam/3') +
+      return header('HSK 4 · 成绩报告', 'H41001 · ' + new Date(attempt.submittedAt).toLocaleString(), '#/exam/4') +
         '<section class="hsk-result-hero card"><div class="hsk-result-score">' + attempt.score + '<small>/ 300</small></div><h2>' + (attempt.score >= 180 ? 'Экзамен сдан' : 'Нужно повторить материал') + '</h2><p class="soft">' + attempt.correct + ' / 100 правильных ответов · ' + pct + '%</p><div class="hsk-result-bar"><span style="width:' + pct + '%"></span></div><div class="hsk-result-meta"><span>听力: ' + sectionCount('listening') + '/45</span><span>阅读: ' + sectionCount('reading') + '/40</span><span>书写: ' + sectionCount('writing') + '/15</span></div></section>' +
         '<div class="hsk-review-list">' + qs.map(function (q) { return renderHsk4Question(q, attempt, true); }).join('') + '</div><button class="btn btn-primary btn-block" data-hsk4-action="retake">Пройти экзамен заново</button>';
     }
@@ -420,7 +420,7 @@
     const writing = exam.questions.filter(function (q) { return q.section === 'writing'; });
     const audioPanel = exam.audio && exam.audio.src ? '<audio controls preload="metadata" src="' + htmlEscape(exam.audio.src) + '"></audio>' : '<p class="soft">Аудио H41001 загружается.</p>';
     const group = function (name, qs, range) { return '<div class="hsk-section-divider"><span>' + name + '</span><span>' + range + '</span></div>' + qs.map(function (q) { return renderHsk4Question(q, attempt, false); }).join(''); };
-    return '<div class="hsk-run-top"><a class="btn btn-ghost" href="#/exam/3">← HSK 4</a><div class="hsk-run-title"><b>HSK 4 · H41001</b><span>模拟考试 · HSK 2.0</span></div><div class="hsk-timer"><small>⏱ Осталось</small><b id="hsk-time-left">' + timeText((attempt.deadline-Date.now())/1000) + '</b></div></div>' +
+    return '<div class="hsk-run-top"><a class="btn btn-ghost" href="#/exam/4">← HSK 4</a><div class="hsk-run-title"><b>HSK 4 · H41001</b><span>模拟考试 · HSK 2.0</span></div><div class="hsk-timer"><small>⏱ Осталось</small><b id="hsk-time-left">' + timeText((attempt.deadline-Date.now())/1000) + '</b></div></div>' +
       '<div class="hsk-run-progress"><span style="width:' + Math.round(answered/100*100) + '%"></span></div><div class="hsk-run-count" id="hsk-run-count">' + answered + '/100 ответов заполнено</div>' +
       '<section class="hsk-audio-panel card"><div><b>🎧 听力 · Listening</b><p class="soft">H41001 · 45 заданий</p></div>' + audioPanel + '</section>' + group('听力 · LISTENING',listening,'1–45') + group('阅读 · READING',reading,'46–85') + group('书写 · WRITING',writing,'86–100') +
       '<section class="hsk-submit-panel card"><b>Готов завершить экзамен?</b><p class="soft">После отправки изменить ответы будет нельзя.</p><button class="btn btn-primary btn-lg btn-block" data-hsk4-action="submit">Завершить экзамен · 提交试卷</button></section>';
