@@ -548,7 +548,7 @@
         '<section class="hsk-exam-detail card"><div class="hsk-detail-icon">📝</div><div class="eyebrow">EXAM SAMPLE · H51001</div><h2>HSK 5 模拟考试 01</h2><div class="hsk-stats"><div><b>100</b><span>Вопросов</span></div><div><b>125 мин.</b><span>Время</span></div><div><b>300</b><span>Баллов</span></div></div><div class="hsk-detail-sections"><span>🎧 听力 · 45 · 30 min</span><span>📖 阅读 · 45 · 45 min</span><span>✍️ 书写 · 10 · 40 min</span></div><div class="notice blue hsk-notice"><span>ℹ️</span><div>Вопросы и ключи перенесены из H51001. Оригинальное аудио H51001 подключено. Для аудирования доступен текстовый режим с озвучиванием устройства; задания с картинками A–F пока требуют оригинальный PDF.</div></div><button class="btn btn-primary btn-lg btn-block" data-hsk5-action="start">开始考试 · Начать экзамен</button></section>';
     }
     const attempt = readHsk5Attempt();
-    if (!attempt) return '<section class="card hsk-exam-detail"><h2>Экзамен не найден</h2><a class="btn btn-primary" href="#/exam/4">К списку экзаменов</a></section>';
+    if (!attempt) return '<section class="card hsk-exam-detail"><h2>Экзамен не найден</h2><a class="btn btn-primary" href="#/exam/5">К списку экзаменов</a></section>';
     const reviewMode = route.name === 'exam-result' || Boolean(attempt.submittedAt);
     if (reviewMode) {
       if (hsk5Ticker) clearInterval(hsk5Ticker); hsk5Ticker = null;
