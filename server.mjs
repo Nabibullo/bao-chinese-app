@@ -160,7 +160,7 @@ route('GET', '/api/exams/:examId', async (ctx) => {
     timerMinutes: exam.timerMinutes, sections: exam.sections, audio: exam.audio,
     questions: exam.questions.map(({ correct, transcript, ...question }) => question),
   };
-}, { auth: true });
+});
 route('GET', '/api/exam-attempts', async (ctx) => ({
   attempts: listHskExamAttempts(ctx.user.id, 50),
 }), { auth: true });
