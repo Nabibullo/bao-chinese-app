@@ -30,12 +30,13 @@
     const response = await fetch('/api/exams/H10901/submit', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers: attempt.answers || {} })
+      body: JSON.stringify({ answers: attempt.answers || {}, startedAt: attempt.startedAt, autoSubmitted: Boolean(auto) })
     });
     const result = await response.json().catch(function () { return {}; });
     if (!response.ok) throw new Error(result.error || 'HSK_SUBMIT_FAILED');
     attempt.submittedAt = Date.now();
     attempt.correct = result.correct;
+    attempt.attemptId = result.attemptId || null;
     attempt.score = result.score;
     attempt.review = result.review;
     attempt.autoSubmitted = Boolean(auto);
@@ -81,6 +82,7 @@
     const done = Boolean(attempt.answers[q.id]);
     let extra = '';
     if (q.visual) extra += '<div class="hsk-visual-note">🖼️ ' + htmlEscape(q.visual) + '</div>';
+    if (q.page) extra += '<details class="hsk-source-page"><summary>Открыть оригинальное изображение задания · стр. ' + Number(q.page) + '</summary><iframe loading="lazy" title="Оригинальная страница H10901" src="https://admin.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf#page=' + Number(q.page) + '&toolbar=0&navpanes=0"></iframe><a target="_blank" rel="noopener noreferrer" href="https://admin.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf#page=' + Number(q.page) + '">Открыть PDF отдельно</a></details>');
     if (q.visuals) extra += '<div class="hsk-visual-options">' + Object.keys(q.visuals).map(function (k) {
       return '<span><b>' + k + '</b> ' + htmlEscape(q.visuals[k]) + '</span>';
     }).join('') + '</div>';
@@ -98,6 +100,18 @@
   async function render(route) {
     const isRun = route.name === 'exam-run';
     const isResult = route.name === 'exam-result';
+    const isHistory = route.name === 'exam-history';
+    if (isHistory) {
+      const response = await fetch('/api/exams/history', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error('HSK_HISTORY_NOT_FOUND');
+      const data = await response.json();
+      const rows = data.attempts || [];
+      return header('HSK · История экзаменов', 'Все отправленные попытки сохраняются в аккаунте.', '#/exam/1') +
+        (rows.length ? '<div class="hsk-history-list">' + rows.map(function (row) {
+          const date = new Date(row.submittedAt).toLocaleString();
+          return '<article class="hsk-history-row card"><div><b>HSK 1 · ' + htmlEscape(row.examId) + '</b><small>' + htmlEscape(date) + '</small></div><div class="hsk-history-score"><b>' + row.score + '/200</b><small>' + row.correct + '/40 · ' + (row.passed ? 'Сдан' : 'Не сдан') + '</small></div></article>';
+        }).join('') + '</div>' : '<section class="card hsk-exam-detail"><h2>Пока нет завершённых экзаменов</h2><p class="soft">После первой отправки результат появится здесь.</p><a class="btn btn-primary" href="#/exam/1">Открыть HSK 1</a></section>');
+    }
     if (isRun || isResult) {
       const exam = await loadExam();
       const attempt = readAttempt();
@@ -136,7 +150,7 @@
       const examLink = level === 1 ? '<a class="hsk-exam-card card" href="#/exam-detail/1-01"><div class="hsk-exam-number">01</div><div class="grow"><b>HSK 1 模拟考试 01</b><span>H10901 · 40 вопросов · 32 min</span><small>HSK 2.0 · Listening + Reading</small></div><span class="hsk-card-arrow">›</span></a>' : '';
       return header('HSK ' + level + ' · Экзамены', 'Выберите пробный экзамен.', '#/exam') +
         '<div class="hsk-level-summary card"><div><span class="eyebrow">HSK 2.0</span><h2>HSK ' + level + '</h2><p class="soft">' + (level === 1 ? '听力 · 阅读' : 'Экзамены будут добавлены после HSK 1') + '</p></div></div>' +
-        '<div class="hsk-exam-list">' + examLink + '<div class="hsk-empty-note">Новые экзамены будем добавлять постепенно из присланных PDF и аудио.</div></div>';
+        '<div class="hsk-exam-list">' + examLink + '<a class="btn btn-ghost" href="#/exam-history">История экзаменов · Exam history</a><div class="hsk-empty-note">Новые экзамены будем добавлять постепенно из присланных PDF и аудио.</div></div>';
     }
     return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · EXAM PREPARATION</div><h1>HSK Exam Center</h1><p class="soft">Выбери уровень и открой список пробных экзаменов.</p></div><div class="hsk-head-mark">汉语水平考试</div></div>' +
       '<div class="hsk-intro card"><div class="hsk-intro-badge">宝</div><div><b>Готов проверить свой китайский?</b><p class="soft">Первый экзамен HSK 1 уже добавлен в каталог.</p></div></div>' +
