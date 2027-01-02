@@ -449,31 +449,31 @@
     const button = event.target.closest('[data-hsk4-action], [data-hsk4-answer]');
     if (!button) return;
     if (button.dataset.hsk4Action === 'start') {
-      const old = readHsk3Attempt();
+      const old = readHsk4Attempt();
       if (old && !old.submittedAt && old.deadline > Date.now()) { location.hash = '#/exam-run/H41001'; return; }
-      saveHsk3Attempt({ examId:'H41001', startedAt:Date.now(), deadline:Date.now()+90*60*1000, answers:{}, submittedAt:null });
+      saveHsk4Attempt({ examId:'H41001', startedAt:Date.now(), deadline:Date.now()+105*60*1000, answers:{}, submittedAt:null });
       location.hash = '#/exam-run/H41001';
     } else if (button.dataset.hsk4Action === 'submit') {
-      if (window.confirm('Завершить экзамен? После отправки ответы нельзя изменить.')) finishHsk3(false).catch(showExamError);
+      if (window.confirm('Завершить экзамен? После отправки ответы нельзя изменить.')) finishHsk4(false).catch(showExamError);
     } else if (button.dataset.hsk4Action === 'retake') {
-      localStorage.removeItem(HSK3_KEY); location.hash = '#/exam-detail/H41001';
+      localStorage.removeItem(HSK4_KEY); location.hash = '#/exam-detail/H41001';
     } else if (button.hasAttribute('data-hsk4-answer')) {
-      const a = readHsk3Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
-      a.answers = a.answers || {}; a.answers[Number(button.dataset.hsk4Answer)] = button.dataset.answer; saveHsk3Attempt(a);
+      const a = readHsk4Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
+      a.answers = a.answers || {}; a.answers[Number(button.dataset.hsk4Answer)] = button.dataset.answer; saveHsk4Attempt(a);
       const card = button.closest('.hsk-question-card'); if (card) card.querySelectorAll('.hsk-answer-option').forEach(function(n){n.classList.toggle('is-selected',n===button);});
       const count = Object.keys(a.answers).length; const bar = document.querySelector('.hsk-run-progress span'); if (bar) bar.style.width = Math.round(count/100*100)+'%';
       const label = document.getElementById('hsk-run-count'); if (label) label.textContent = count+'/100 ответов заполнено';
     }
   });
   document.addEventListener('input', function (event) {
-    const input = event.target.closest('[data-hsk3-input]'); if (!input) return;
-    const a = readHsk3Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
-    a.answers = a.answers || {}; a.answers[Number(input.dataset.hsk3Input)] = input.value.trim(); saveHsk3Attempt(a);
-    const label = document.getElementById('hsk-run-count'); if (label) label.textContent = Object.keys(a.answers).filter(function(k){return a.answers[k];}).length+'/80 ответов заполнено';
+    const input = event.target.closest('[data-hsk4-input]'); if (!input) return;
+    const a = readHsk4Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
+    a.answers = a.answers || {}; a.answers[Number(input.dataset.hsk3Input)] = input.value.trim(); saveHsk4Attempt(a);
+    const label = document.getElementById('hsk-run-count'); if (label) label.textContent = Object.keys(a.answers).filter(function(k){return a.answers[k];}).length+'/100 ответов заполнено';
   });  document.addEventListener('input', function (event) {
     const input = event.target.closest('[data-hsk4-input]'); if (!input) return;
-    const a = readHsk3Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
-    a.answers = a.answers || {}; a.answers[Number(input.dataset.hsk4Input)] = input.value.trim(); saveHsk3Attempt(a);
+    const a = readHsk4Attempt(); if (!a || a.submittedAt || a.deadline <= Date.now()) return;
+    a.answers = a.answers || {}; a.answers[Number(input.dataset.hsk4Input)] = input.value.trim(); saveHsk4Attempt(a);
     const label = document.getElementById('hsk-run-count'); if (label) label.textContent = Object.keys(a.answers).filter(function(k){return a.answers[k];}).length+'/100 ответов заполнено';
   });
 
