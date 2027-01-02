@@ -843,9 +843,8 @@ function routeName() {
 function navigate(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 async function renderHskExamRoute(route) {
   if (typeof window.renderHskCenter !== 'function') {
-    await import('/hsk-exam.js?boot=' + Date.now());
+    throw new Error('HSK_EXAM_SCRIPT_NOT_LOADED: reload the app and check /hsk-exam.js');
   }
-  if (typeof window.renderHskCenter !== 'function') throw new Error('HSK_EXAM_MODULE_NOT_READY');
   return window.renderHskCenter(route);
 }
 async function render(opts = {}) {
