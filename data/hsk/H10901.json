@@ -19,8 +19,9 @@
     }
   },
   "audio": {
-    "src": "/assets/hsk/H10901.mp3",
-    "status": "pending_upload"
+    "src": "https://lms.skill-live.com/pluginfile.php/7331/mod_folder/content/0/AUDIO-1.mp3",
+    "status": "external_source",
+    "attribution": "HSK1 H10901 audio file listed for guest access on skill-live.com"
   },
   "questions": [
     {
