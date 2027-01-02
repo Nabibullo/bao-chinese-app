@@ -214,7 +214,7 @@ route('GET', '/api/exams', async () => {
   return { exams };
 });
 route('GET', '/api/hsk-audio/:examId', async (ctx) => {
-  const audioKeys = { H20901: 'HSK 2/H20901.mp3', H41001: 'HSK 4/H41001.mp3' };
+  const audioKeys = { H20901: 'HSK 2/H20901.mp3', H41001: 'HSK 4/H41001.mp3', H51001: 'HSK 5/H51001.mp3' };
   const key = audioKeys[ctx.params.examId];
   if (!key) throw new HttpError(404, 'AUDIO_NOT_FOUND');
   return { url: hskAudioPresignedUrl(key), expiresIn: 3600 };
@@ -240,18 +240,19 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
     id: question.id,
     answer: typeof answers[question.id] === 'string' ? answers[question.id] : '',
     correct: question.correct,
-    isCorrect: typeof answers[question.id] === 'string' && (question.section === 'writing' ? (Array.isArray(question.acceptedAnswers) ? question.acceptedAnswers : [question.correct]).some((candidate) => String(candidate || '').replace(/\s+/g, '').replace(/[。！？.!?，,]/g, '') === String(answers[question.id] || '').replace(/\s+/g, '').replace(/[。！？.!?，,]/g, '')) : answers[question.id] === question.correct),
+    isManualReview: Boolean(question.manualReview),
+    isCorrect: question.manualReview ? null : (typeof answers[question.id] === 'string' && (question.section === 'writing' ? (Array.isArray(question.acceptedAnswers) ? question.acceptedAnswers : [question.correct]).some((candidate) => String(candidate || '').replace(/\s+/g, '').replace(/[。！？.!?，,]/g, '') === String(answers[question.id] || '').replace(/\s+/g, '').replace(/[。！？.!?，,]/g, '')) : answers[question.id] === question.correct)),
   }));
   const correct = review.filter((item) => item.isCorrect).length;
   const listeningReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'listening');
   const readingReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'reading');
   const startedAt = Number(ctx.body?.startedAt) || Date.now();
   const durationSeconds = Math.max(0, Math.min(24 * 60 * 60, Math.floor((Date.now() - startedAt) / 1000)));
-  const writingReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'writing');
+  const writingReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'writing' && !item.isManualReview);
   const score = exam.id === 'H20901'
     ? Math.round((listeningReview.filter((item) => item.isCorrect).length / Math.max(1, listeningReview.length) +
         readingReview.filter((item) => item.isCorrect).length / Math.max(1, readingReview.length)) * 100)
-    : (exam.id === 'H31001' || exam.id === 'H41001')
+    : (exam.id === 'H31001' || exam.id === 'H41001' || exam.id === 'H51001')
       ? Math.round((listeningReview.filter((item) => item.isCorrect).length / Math.max(1, listeningReview.length) +
           readingReview.filter((item) => item.isCorrect).length / Math.max(1, readingReview.length) +
           writingReview.filter((item) => item.isCorrect).length / Math.max(1, writingReview.length)) * 100)
@@ -265,7 +266,7 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
     attemptId: saved.id, submittedAt: saved.submittedAt,
     examId: exam.id, correct, totalQuestions: exam.totalQuestions,
     score, maxScore: exam.id === 'H20901' ? 200 : (exam.id === 'H31001' || exam.id === 'H41001') ? 300 : exam.totalQuestions * exam.pointsPerQuestion,
-    passed: score >= (exam.id === 'H41001' || exam.id === 'H31001' ? 180 : 120), review,
+    passed: score >= (exam.id === 'H41001' || exam.id === 'H31001' || exam.id === 'H51001' ? 180 : 120), review,
   };
 }, { auth: true });
 
