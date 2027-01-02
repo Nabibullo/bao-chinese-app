@@ -240,7 +240,7 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
     id: question.id,
     answer: typeof answers[question.id] === 'string' ? answers[question.id] : '',
     correct: question.correct,
-    isCorrect: typeof answers[question.id] === 'string' && answers[question.id] === question.correct,
+    isCorrect: typeof answers[question.id] === 'string' && (question.section === 'writing' ? (Array.isArray(question.acceptedAnswers) ? question.acceptedAnswers : [question.correct]).some((candidate) => String(candidate || '').replace(/\s+/g, '').replace(/[。！？.!?，,]/g, '') === String(answers[question.id] || '').replace(/\s+/g, '').replace(/[。！？.!?，,]/g, '')) : answers[question.id] === question.correct),
   }));
   const correct = review.filter((item) => item.isCorrect).length;
   const listeningReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'listening');
@@ -265,7 +265,7 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
     attemptId: saved.id, submittedAt: saved.submittedAt,
     examId: exam.id, correct, totalQuestions: exam.totalQuestions,
     score, maxScore: exam.id === 'H20901' ? 200 : (exam.id === 'H31001' || exam.id === 'H41001') ? 300 : exam.totalQuestions * exam.pointsPerQuestion,
-    passed: score >= 120, review,
+    passed: score >= (exam.id === 'H41001' || exam.id === 'H31001' ? 180 : 120), review,
   };
 }, { auth: true });
 
