@@ -1,0 +1,792 @@
+{
+  "id": "H31001",
+  "title": "HSK 3 模拟考试 01",
+  "curriculum": "HSK 2.0",
+  "level": 3,
+  "totalQuestions": 80,
+  "pointsPerQuestion": 0,
+  "timerMinutes": 90,
+  "sections": {
+    "listening": {
+      "title": "听力",
+      "minutes": 35,
+      "questions": 40
+    },
+    "reading": {
+      "title": "阅读",
+      "minutes": 30,
+      "questions": 30
+    },
+    "writing": {
+      "title": "书写",
+      "minutes": 15,
+      "questions": 10
+    }
+  },
+  "audio": {
+    "src": "",
+    "status": "original_asset_pending",
+    "attribution": "Original H31001 MP3 received; upload to app storage is pending."
+  },
+  "sourcePdf": {
+    "src": "",
+    "status": "original_asset_pending",
+    "attribution": "Original H31001 PDF received; upload to app storage is pending."
+  },
+  "questions": [
+    {
+      "id": 1,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第1题：请根据原始试卷作答。",
+      "correct": "F",
+      "page": 7
+    },
+    {
+      "id": 2,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第2题：请根据原始试卷作答。",
+      "correct": "E",
+      "page": 7
+    },
+    {
+      "id": 3,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第3题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 7
+    },
+    {
+      "id": 4,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第4题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 7
+    },
+    {
+      "id": 5,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第5题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 7
+    },
+    {
+      "id": 6,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第6题：请根据原始试卷作答。",
+      "correct": "E",
+      "page": 7
+    },
+    {
+      "id": 7,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第7题：请根据原始试卷作答。",
+      "correct": "D",
+      "page": 7
+    },
+    {
+      "id": 8,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第8题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 7
+    },
+    {
+      "id": 9,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第9题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 7
+    },
+    {
+      "id": 10,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第10题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 7
+    },
+    {
+      "id": 11,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第11题：请根据原始试卷作答。",
+      "correct": false,
+      "page": 9
+    },
+    {
+      "id": 12,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第12题：请根据原始试卷作答。",
+      "correct": true,
+      "page": 9
+    },
+    {
+      "id": 13,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第13题：请根据原始试卷作答。",
+      "correct": false,
+      "page": 9
+    },
+    {
+      "id": 14,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第14题：请根据原始试卷作答。",
+      "correct": false,
+      "page": 9
+    },
+    {
+      "id": 15,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第15题：请根据原始试卷作答。",
+      "correct": false,
+      "page": 9
+    },
+    {
+      "id": 16,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第16题：请根据原始试卷作答。",
+      "correct": true,
+      "page": 9
+    },
+    {
+      "id": 17,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第17题：请根据原始试卷作答。",
+      "correct": true,
+      "page": 9
+    },
+    {
+      "id": 18,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第18题：请根据原始试卷作答。",
+      "correct": false,
+      "page": 9
+    },
+    {
+      "id": 19,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第19题：请根据原始试卷作答。",
+      "correct": true,
+      "page": 9
+    },
+    {
+      "id": 20,
+      "section": "listening",
+      "part": 2,
+      "type": "boolean",
+      "prompt": "第20题：请根据原始试卷作答。",
+      "correct": true,
+      "page": 9
+    },
+    {
+      "id": 21,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第21题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 10
+    },
+    {
+      "id": 22,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第22题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 10
+    },
+    {
+      "id": 23,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第23题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 10
+    },
+    {
+      "id": 24,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第24题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 10
+    },
+    {
+      "id": 25,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第25题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 10
+    },
+    {
+      "id": 26,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第26题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 10
+    },
+    {
+      "id": 27,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第27题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 10
+    },
+    {
+      "id": 28,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第28题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 10
+    },
+    {
+      "id": 29,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第29题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 10
+    },
+    {
+      "id": 30,
+      "section": "listening",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第30题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 10
+    },
+    {
+      "id": 31,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第31题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 11
+    },
+    {
+      "id": 32,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第32题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 11
+    },
+    {
+      "id": 33,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第33题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 11
+    },
+    {
+      "id": 34,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第34题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 11
+    },
+    {
+      "id": 35,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第35题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 11
+    },
+    {
+      "id": 36,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第36题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 11
+    },
+    {
+      "id": 37,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第37题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 11
+    },
+    {
+      "id": 38,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第38题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 11
+    },
+    {
+      "id": 39,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第39题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 11
+    },
+    {
+      "id": 40,
+      "section": "listening",
+      "part": 4,
+      "type": "choice",
+      "prompt": "第40题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 11
+    },
+    {
+      "id": 41,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第41题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 12
+    },
+    {
+      "id": 42,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第42题：请根据原始试卷作答。",
+      "correct": "D",
+      "page": 12
+    },
+    {
+      "id": 43,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第43题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 12
+    },
+    {
+      "id": 44,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第44题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 12
+    },
+    {
+      "id": 45,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第45题：请根据原始试卷作答。",
+      "correct": "F",
+      "page": 12
+    },
+    {
+      "id": 46,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第46题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 13
+    },
+    {
+      "id": 47,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第47题：请根据原始试卷作答。",
+      "correct": "E",
+      "page": 13
+    },
+    {
+      "id": 48,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第48题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 13
+    },
+    {
+      "id": 49,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第49题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 13
+    },
+    {
+      "id": 50,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "第50题：请根据原始试卷作答。",
+      "correct": "D",
+      "page": 13
+    },
+    {
+      "id": 51,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第51题：请根据原始试卷作答。",
+      "correct": "D",
+      "page": 14
+    },
+    {
+      "id": 52,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第52题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 14
+    },
+    {
+      "id": 53,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第53题：请根据原始试卷作答。",
+      "correct": "F",
+      "page": 14
+    },
+    {
+      "id": 54,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第54题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 14
+    },
+    {
+      "id": 55,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第55题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 14
+    },
+    {
+      "id": 56,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第56题：请根据原始试卷作答。",
+      "correct": "E",
+      "page": 15
+    },
+    {
+      "id": 57,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第57题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 15
+    },
+    {
+      "id": 58,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第58题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 15
+    },
+    {
+      "id": 59,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第59题：请根据原始试卷作答。",
+      "correct": "F",
+      "page": 15
+    },
+    {
+      "id": 60,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "第60题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 15
+    },
+    {
+      "id": 61,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第61题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 16
+    },
+    {
+      "id": 62,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第62题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 16
+    },
+    {
+      "id": 63,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第63题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 16
+    },
+    {
+      "id": 64,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第64题：请根据原始试卷作答。",
+      "correct": "A",
+      "page": 16
+    },
+    {
+      "id": 65,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第65题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 16
+    },
+    {
+      "id": 66,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第66题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 16
+    },
+    {
+      "id": 67,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第67题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 16
+    },
+    {
+      "id": 68,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第68题：请根据原始试卷作答。",
+      "correct": "B",
+      "page": 16
+    },
+    {
+      "id": 69,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第69题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 16
+    },
+    {
+      "id": 70,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "第70题：请根据原始试卷作答。",
+      "correct": "C",
+      "page": 16
+    },
+    {
+      "id": 71,
+      "section": "writing",
+      "part": 1,
+      "type": "sentence",
+      "prompt": "第71题：请根据原始试卷作答。",
+      "correct": "我最爱吃西瓜。",
+      "page": 18
+    },
+    {
+      "id": 72,
+      "section": "writing",
+      "part": 1,
+      "type": "sentence",
+      "prompt": "第72题：请根据原始试卷作答。",
+      "correct": "他终于同意了。",
+      "page": 18
+    },
+    {
+      "id": 73,
+      "section": "writing",
+      "part": 1,
+      "type": "sentence",
+      "prompt": "第73题：请根据原始试卷作答。",
+      "correct": "他们在复习哪一课？",
+      "page": 18
+    },
+    {
+      "id": 74,
+      "section": "writing",
+      "part": 1,
+      "type": "sentence",
+      "prompt": "第74题：请根据原始试卷作答。",
+      "correct": "这个菜单是用汉语写的。",
+      "page": 18
+    },
+    {
+      "id": 75,
+      "section": "writing",
+      "part": 1,
+      "type": "sentence",
+      "prompt": "第75题：请根据原始试卷作答。",
+      "correct": "这次会议在2010年冬天举行。",
+      "page": 18
+    },
+    {
+      "id": 76,
+      "section": "writing",
+      "part": 2,
+      "type": "character",
+      "prompt": "第76题：请根据原始试卷作答。",
+      "correct": "太",
+      "page": 19
+    },
+    {
+      "id": 77,
+      "section": "writing",
+      "part": 2,
+      "type": "character",
+      "prompt": "第77题：请根据原始试卷作答。",
+      "correct": "名",
+      "page": 19
+    },
+    {
+      "id": 78,
+      "section": "writing",
+      "part": 2,
+      "type": "character",
+      "prompt": "第78题：请根据原始试卷作答。",
+      "correct": "米",
+      "page": 19
+    },
+    {
+      "id": 79,
+      "section": "writing",
+      "part": 2,
+      "type": "character",
+      "prompt": "第79题：请根据原始试卷作答。",
+      "correct": "回",
+      "page": 19
+    },
+    {
+      "id": 80,
+      "section": "writing",
+      "part": 2,
+      "type": "character",
+      "prompt": "第80题：请根据原始试卷作答。",
+      "correct": "牛",
+      "page": 19
+    }
+  ],
+  "writingAcceptedAnswers": {
+    "71": [
+      "我最爱吃西瓜。"
+    ],
+    "72": [
+      "他终于同意了。",
+      "终于他同意了。"
+    ],
+    "73": [
+      "他们在复习哪一课？"
+    ],
+    "74": [
+      "这个菜单是用汉语写的。"
+    ],
+    "75": [
+      "这次会议在2010年冬天举行。",
+      "在2010年冬天举行这次会议。"
+    ],
+    "76": [
+      "太"
+    ],
+    "77": [
+      "名"
+    ],
+    "78": [
+      "米"
+    ],
+    "79": [
+      "回"
+    ],
+    "80": [
+      "牛"
+    ]
+  }
+}
