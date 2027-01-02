@@ -203,9 +203,14 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
     isCorrect: typeof answers[question.id] === 'string' && answers[question.id] === question.correct,
   }));
   const correct = review.filter((item) => item.isCorrect).length;
+  const listeningReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'listening');
+  const readingReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'reading');
   const startedAt = Number(ctx.body?.startedAt) || Date.now();
   const durationSeconds = Math.max(0, Math.min(24 * 60 * 60, Math.floor((Date.now() - startedAt) / 1000)));
-  const score = correct * exam.pointsPerQuestion;
+  const score = exam.id === 'H20901'
+    ? Math.round((listeningReview.filter((item) => item.isCorrect).length / Math.max(1, listeningReview.length) +
+        readingReview.filter((item) => item.isCorrect).length / Math.max(1, readingReview.length)) * 100)
+    : correct * exam.pointsPerQuestion;
   const saved = saveHskExamAttempt(ctx.user.id, {
     examId: exam.id, correctCount: correct, totalQuestions: exam.totalQuestions,
     score, startedAt: new Date(startedAt).toISOString(), durationSeconds,
