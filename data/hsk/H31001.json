@@ -39,90 +39,180 @@
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第1题：请根据原始试卷作答。",
-      "correct": "F",
-      "page": 7
+      "prompt": "第1题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "B",
+      "page": 2,
+      "transcript": "你一直看手表，有什么着急的事情吗？我九点前必须回到办公室，经理有事情找我，再见。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 2,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第2题：请根据原始试卷作答。",
-      "correct": "E",
-      "page": 7
+      "prompt": "第2题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "C",
+      "page": 2,
+      "transcript": "你想什么呢？要出去吗？明天同学结婚，我在想穿哪双鞋好呢。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 3,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第3题：请根据原始试卷作答。",
-      "correct": "A",
-      "page": 7
+      "prompt": "第3题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "E",
+      "page": 2,
+      "transcript": "你每天都骑自行车上下班？是，我骑了四个月了，一共瘦了六斤。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 4,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第4题：请根据原始试卷作答。",
-      "correct": "B",
-      "page": 7
+      "prompt": "第4题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "F",
+      "page": 2,
+      "transcript": "真的不需要吃药吗？不需要，回去多喝水，休息两天就好了。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 5,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第5题：请根据原始试卷作答。",
-      "correct": "C",
-      "page": 7
+      "prompt": "第5题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "A",
+      "page": 2,
+      "transcript": "你看，上次出现的问题，我已经解决了。好极了！只是你要注意身体，我记得你有一个多星期没去跑步了。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 6,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第6题：请根据原始试卷作答。",
-      "correct": "E",
-      "page": 7
+      "prompt": "第6题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "B",
+      "page": 3,
+      "transcript": "他总是哭，有什么办法可以让他不哭吗？给他一块儿糖，或者和他做游戏。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 7,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第7题：请根据原始试卷作答。",
-      "correct": "D",
-      "page": 7
+      "prompt": "第7题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "C",
+      "page": 3,
+      "transcript": "这个电子词典的作用大不大？很大，我做练习的时候，它很有帮助。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 8,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第8题：请根据原始试卷作答。",
+      "prompt": "第8题：请听对话，并根据原始试卷图片选择答案。",
       "correct": "A",
-      "page": 7
+      "page": 3,
+      "transcript": "眼镜，帽子，地图，啤酒，一个也不能少。好了，准备得很认真，我相信你已经准备好了。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 9,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第9题：请根据原始试卷作答。",
-      "correct": "C",
-      "page": 7
+      "prompt": "第9题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "D",
+      "page": 3,
+      "transcript": "我做饭，你洗盘子和碗，怎么样？那还是我做饭吧，我愿意做饭。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 10,
       "section": "listening",
       "part": 1,
       "type": "choice",
-      "prompt": "第10题：请根据原始试卷作答。",
-      "correct": "B",
-      "page": 7
+      "prompt": "第10题：请听对话，并根据原始试卷图片选择答案。",
+      "correct": "E",
+      "page": 3,
+      "transcript": "告诉我你想看什么节目。没什么好看的，我还是读我的书吧。",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
     },
     {
       "id": 11,
