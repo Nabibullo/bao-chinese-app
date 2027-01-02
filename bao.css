@@ -746,3 +746,53 @@ form.panel-grid { background: #fffaf3; border: 1px dashed var(--line-strong); bo
 
 /* Flashcards */
 .flashcards-panel{display:flex;flex-direction:column;gap:15px}.flashcard-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.flashcard-select-label{display:flex;align-items:center;gap:7px;color:var(--ink-mute);font-size:12px;font-weight:800}.flashcard-select{min-width:130px;width:auto;padding:8px 28px 8px 10px}.flashcard-stats{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--ink-mute);font-size:12px}.flashcard-stats b{color:var(--ink)}.flashcard-stage{min-height:350px;perspective:1000px}.flashcard-face{position:relative;width:100%;min-height:350px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;border-radius:24px;border:1px solid var(--line);background:linear-gradient(145deg,#fffdf9,#fff1e4);box-shadow:var(--shadow);color:var(--ink);cursor:pointer;animation:flashcard-enter .25s ease both}.flashcard-face.is-flipped{background:linear-gradient(145deg,#fff8ef,#f5e3d5)}.flashcard-top{position:absolute;top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;color:var(--ink-mute);font-size:11px}.flashcard-hanzi{font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:clamp(72px,15vw,110px);font-weight:800;line-height:1.2;color:var(--red-dark)}.flashcard-pinyin{font-size:22px;font-weight:700;color:var(--ink-mute)}.flashcard-hint{font-size:12px;color:var(--ink-mute)}.flashcard-answer{width:100%;max-width:520px;display:flex;flex-direction:column;gap:8px;margin-top:8px;font-size:14px;text-align:left}.flashcard-answer b{color:var(--red-dark);margin-top:5px}.flashcard-example-zh{font-size:22px;font-weight:700;text-align:center}.flashcard-controls,.flashcard-ratings{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}.flashcard-ratings .btn{flex:1;min-width:130px}.flashcard-repeat{background:#fff0ed;color:#a42a24;border-color:#f1c9c1}.flashcard-known{background:#e8f5e9;color:#216b3a;border-color:#c7e5cd}.flashcard-empty{min-height:290px;display:grid;place-content:center;text-align:center;gap:10px;color:var(--ink-mute)}.flashcard-empty b{color:var(--ink);font-size:20px}@keyframes flashcard-enter{from{opacity:.65;transform:rotateY(-6deg) translateY(5px)}to{opacity:1;transform:none}}@media(max-width:560px){.flashcard-stage,.flashcard-face{min-height:330px}.flashcards-panel{padding:13px}.flashcard-controls .btn{flex:1}}
+
+
+/* HSK Exam Center */
+.hsk-page-head { align-items: center; }
+.hsk-head-mark { color: var(--ink-mute); font-weight: 800; letter-spacing: .12em; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; background: var(--paper); }
+.hsk-intro { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; padding: 20px; }
+.hsk-intro-badge { width: 54px; height: 54px; display: grid; place-items: center; flex: 0 0 54px; border-radius: 18px; background: #6C151E; color: #F5DABF; font-size: 28px; font-weight: 900; }
+.hsk-intro b { font-size: 17px; }
+.hsk-intro p { margin: 5px 0 0; }
+.hsk-level-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hsk-level-card { display: block; color: inherit; text-decoration: none; padding: 18px; min-height: 156px; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.hsk-level-card:hover { transform: translateY(-3px); border-color: rgba(108,21,30,.35); box-shadow: 0 14px 28px -20px rgba(40,20,20,.35); }
+.hsk-level-top { display: flex; justify-content: space-between; align-items: center; }
+.hsk-level-number { color: #6C151E; font-size: 12px; font-weight: 900; letter-spacing: .12em; }
+.hsk-level-arrow, .hsk-card-arrow { color: #6C151E; font-size: 22px; font-weight: 700; }
+.hsk-level-card h2 { font-size: 24px; margin: 12px 0 3px; }
+.hsk-level-band { color: var(--ink-mute); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+.hsk-level-meta { display: flex; gap: 14px; margin-top: 16px; color: var(--ink-mute); font-size: 12px; font-weight: 700; }
+.hsk-footnote, .hsk-empty-note { color: var(--ink-mute); font-size: 12px; line-height: 1.6; margin-top: 16px; }
+.hsk-level-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px; margin-bottom: 16px; }
+.hsk-level-summary h2 { font-size: 26px; margin: 5px 0; }
+.hsk-summary-time { display: grid; text-align: center; min-width: 76px; }
+.hsk-summary-time b { font-size: 30px; color: #6C151E; }
+.hsk-summary-time span { font-size: 11px; color: var(--ink-mute); }
+.hsk-exam-list { display: grid; gap: 12px; }
+.hsk-exam-card { display: flex; align-items: center; gap: 16px; padding: 16px; text-decoration: none; color: inherit; }
+.hsk-exam-number { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 14px; background: #F5DABF; color: #6C151E; font-weight: 900; }
+.hsk-exam-card .grow { display: grid; gap: 4px; }
+.hsk-exam-card b { font-size: 15px; }
+.hsk-exam-card span, .hsk-exam-card small { color: var(--ink-mute); font-size: 12px; }
+.hsk-card-arrow { margin-left: auto; }
+.hsk-exam-detail { max-width: 640px; margin: 0 auto; padding: 28px; text-align: center; }
+.hsk-detail-icon { font-size: 38px; margin-bottom: 12px; }
+.hsk-exam-detail h2 { font-size: 24px; margin: 8px 0 22px; }
+.hsk-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 22px; }
+.hsk-stats > div { display: grid; gap: 4px; padding: 14px 8px; border-radius: 14px; background: var(--surface, #faf7f2); }
+.hsk-stats b { font-size: 21px; color: #6C151E; }
+.hsk-stats span { color: var(--ink-mute); font-size: 11px; }
+.hsk-notice { text-align: left; margin-bottom: 18px; }
+@media (max-width: 760px) {
+  .hsk-level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hsk-level-card { min-height: 144px; padding: 14px; }
+  .hsk-page-head { align-items: flex-start; }
+  .hsk-head-mark { display: none; }
+  .hsk-intro { padding: 15px; }
+  .hsk-exam-detail { padding: 20px 15px; }
+}
+@media (max-width: 360px) {
+  .hsk-level-grid { grid-template-columns: 1fr; }
+}
