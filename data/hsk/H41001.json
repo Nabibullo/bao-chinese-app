@@ -549,7 +549,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "小王打网球很厉害。问：小王的网球打得怎么样？",
-      "correct": "D",
+      "correct": "A",
       "options": [
         "A",
         "B",
@@ -565,7 +565,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "这房子家具全，离火车站很近，交通方便，价格也比较便宜。问：说话人最可能是做什么的？",
-      "correct": "A",
+      "correct": "D",
       "options": [
         "A",
         "B",
@@ -581,7 +581,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "这房子离火车站很近，交通方便。问：关于这房子，哪项正确？",
-      "correct": "B",
+      "correct": "C",
       "options": [
         "A",
         "B",
@@ -597,7 +597,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "狗是一种聪明的动物……会和人产生感情。问：狗有什么特点？",
-      "correct": "D",
+      "correct": "B",
       "options": [
         "A",
         "B",
@@ -645,7 +645,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "节目介绍怎样选择牙膏、擦脸用什么毛巾等。问：说话人了解了哪方面的知识？",
-      "correct": "D",
+      "correct": "C",
       "options": [
         "A",
         "B",
@@ -661,7 +661,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "妻子让我陪她去买一双袜子……最后没有买袜子。问：他们计划买什么？",
-      "correct": "C",
+      "correct": "A",
       "options": [
         "A",
         "B",
@@ -677,7 +677,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "妻子让我陪她去买袜子。问：说话人是谁？",
-      "correct": "B",
+      "correct": "C",
       "options": [
         "A",
         "B",
@@ -693,7 +693,7 @@
       "part": 3,
       "type": "choice",
       "prompt": "伤心时哭一场会感觉心里舒服多了。问：伤心时哭一哭会怎么样？",
-      "correct": "D",
+      "correct": "C",
       "options": [
         "A",
         "B",
