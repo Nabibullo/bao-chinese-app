@@ -207,10 +207,15 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
   const readingReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'reading');
   const startedAt = Number(ctx.body?.startedAt) || Date.now();
   const durationSeconds = Math.max(0, Math.min(24 * 60 * 60, Math.floor((Date.now() - startedAt) / 1000)));
+  const writingReview = review.filter((item) => exam.questions.find((q) => q.id === item.id)?.section === 'writing');
   const score = exam.id === 'H20901'
     ? Math.round((listeningReview.filter((item) => item.isCorrect).length / Math.max(1, listeningReview.length) +
         readingReview.filter((item) => item.isCorrect).length / Math.max(1, readingReview.length)) * 100)
-    : correct * exam.pointsPerQuestion;
+    : exam.id === 'H31001'
+      ? Math.round((listeningReview.filter((item) => item.isCorrect).length / Math.max(1, listeningReview.length) +
+          readingReview.filter((item) => item.isCorrect).length / Math.max(1, readingReview.length) +
+          writingReview.filter((item) => item.isCorrect).length / Math.max(1, writingReview.length)) * 100)
+      : correct * exam.pointsPerQuestion;
   const saved = saveHskExamAttempt(ctx.user.id, {
     examId: exam.id, correctCount: correct, totalQuestions: exam.totalQuestions,
     score, startedAt: new Date(startedAt).toISOString(), durationSeconds,
@@ -219,7 +224,7 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
   return {
     attemptId: saved.id, submittedAt: saved.submittedAt,
     examId: exam.id, correct, totalQuestions: exam.totalQuestions,
-    score, maxScore: exam.id === 'H20901' ? 200 : exam.totalQuestions * exam.pointsPerQuestion,
+    score, maxScore: exam.id === 'H20901' ? 200 : exam.id === 'H31001' ? 300 : exam.totalQuestions * exam.pointsPerQuestion,
     passed: score >= 120, review,
   };
 }, { auth: true });
