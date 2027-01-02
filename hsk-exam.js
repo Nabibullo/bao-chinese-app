@@ -1,0 +1,167 @@
+/* HSK Exam Center runtime — HSK 2.0 / H10901 */
+(function () {
+  const KEY = 'bao_hsk_attempt_H10901';
+  let examCache = null;
+  let ticker = null;
+  function htmlEscape(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  async function loadExam() {
+    if (examCache) return examCache;
+    const response = await fetch('/data/hsk/H10901.json', { credentials: 'same-origin', cache: 'no-cache' });
+    if (!response.ok) throw new Error('HSK_DATA_NOT_FOUND');
+    examCache = await response.json();
+    return examCache;
+  }
+  function readAttempt() {
+    try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; }
+  }
+  function saveAttempt(attempt) { localStorage.setItem(KEY, JSON.stringify(attempt)); }
+  function timeText(seconds) {
+    const n = Math.max(0, Math.floor(seconds || 0));
+    return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  }
+  function stopTicker() { if (ticker) clearInterval(ticker); ticker = null; }
+  function finish(auto) {
+    const attempt = readAttempt();
+    if (!attempt || attempt.submittedAt) return;
+    return loadExam().then(function (exam) {
+      const correct = exam.questions.filter(function (q) { return attempt.answers[q.id] === q.correct; }).length;
+      attempt.submittedAt = Date.now();
+      attempt.correct = correct;
+      attempt.score = correct * exam.pointsPerQuestion;
+      attempt.autoSubmitted = Boolean(auto);
+      saveAttempt(attempt);
+      stopTicker();
+      location.hash = '#/exam-result/H10901';
+    });
+  }
+  function startTicker() {
+    stopTicker();
+    function tick() {
+      const attempt = readAttempt();
+      if (!attempt || attempt.submittedAt) { stopTicker(); return; }
+      const left = Math.ceil((attempt.deadline - Date.now()) / 1000);
+      const node = document.getElementById('hsk-time-left');
+      if (node) node.textContent = timeText(left);
+      if (left <= 0) finish(true);
+    }
+    tick();
+    ticker = setInterval(tick, 1000);
+  }
+  function optionsFor(q, attempt, review) {
+    const values = q.type === 'boolean' ? ['true', 'false'] : (q.options || []);
+    const selected = attempt.answers[q.id] || '';
+    return '<div class="hsk-answer-options ' + (q.type === 'boolean' ? 'is-binary' : '') + '">' +
+      values.map(function (value) {
+        let label = value;
+        if (q.type === 'boolean') label = value === 'true' ? '✓ Верно / 对' : '✕ Неверно / 错';
+        else if (q.visuals && q.visuals[value]) label = value + ' · ' + q.visuals[value];
+        else if (q.optionText) {
+          const found = q.optionText.split(';').map(function (v) { return v.trim(); }).find(function (v) { return v.indexOf(value + ' ') === 0; });
+          if (found) label = found;
+        }
+        const isSelected = selected === value;
+        const isCorrect = review && q.correct === value;
+        const isWrong = review && isSelected && q.correct !== value;
+        return '<button type="button" class="hsk-answer-option ' + (isSelected ? 'is-selected ' : '') + (isCorrect ? 'is-correct ' : '') + (isWrong ? 'is-wrong' : '') + '"' +
+          (review ? ' disabled' : ' data-hsk-action="answer" data-question="' + q.id + '" data-answer="' + htmlEscape(value) + '"') + '>' +
+          '<span class="hsk-option-key">' + (q.type === 'boolean' ? (value === 'true' ? '✓' : '✕') : htmlEscape(value)) + '</span>' +
+          '<span>' + htmlEscape(label) + '</span></button>';
+      }).join('') + '</div>';
+  }
+  function questionCard(q, attempt, review) {
+    const done = Boolean(attempt.answers[q.id]);
+    let extra = '';
+    if (q.visual) extra += '<div class="hsk-visual-note">🖼️ ' + htmlEscape(q.visual) + '</div>';
+    if (q.visuals) extra += '<div class="hsk-visual-options">' + Object.keys(q.visuals).map(function (k) {
+      return '<span><b>' + k + '</b> ' + htmlEscape(q.visuals[k]) + '</span>';
+    }).join('') + '</div>';
+    if (q.optionText) extra += '<div class="hsk-visual-note">' + htmlEscape(q.optionText) + '</div>';
+    return '<article class="hsk-question-card card" id="hsk-q-' + q.id + '">' +
+      '<div class="hsk-question-top"><span>' + (q.section === 'listening' ? '听力' : '阅读') + ' · 第 ' + q.id + ' 题</span><span class="hsk-question-type">Part ' + q.part + '</span></div>' +
+      '<p class="hsk-question-prompt">' + htmlEscape(q.prompt) + '</p>' + extra +
+      optionsFor(q, attempt, review) +
+      (review ? '<div class="hsk-answer-summary">你的答案：<b>' + htmlEscape(attempt.answers[q.id] || '—') + '</b> · 正确答案：<b>' + htmlEscape(q.correct) + '</b></div>' : '') +
+      '</article>';
+  }
+  function header(title, sub, back) {
+    return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · HSK EXAM CENTER</div><h1>' + title + '</h1><p class="soft">' + sub + '</p></div><a class="btn btn-ghost" href="' + back + '">← 返回</a></div>';
+  }
+  async function render(route) {
+    const isRun = route.name === 'exam-run';
+    const isResult = route.name === 'exam-result';
+    if (isRun || isResult) {
+      const exam = await loadExam();
+      const attempt = readAttempt();
+      if (!attempt) return '<section class="card hsk-exam-detail"><h2>Экзамен не найден</h2><a class="btn btn-primary" href="#/exam/1">К списку экзаменов</a></section>';
+      if (isResult || attempt.submittedAt) {
+        stopTicker();
+        const pct = Math.round(attempt.correct / exam.totalQuestions * 100);
+        const listening = exam.questions.filter(function (q) { return q.section === 'listening' && attempt.answers[q.id] === q.correct; }).length;
+        const reading = exam.questions.filter(function (q) { return q.section === 'reading' && attempt.answers[q.id] === q.correct; }).length;
+        return header('HSK 1 · 成绩报告', 'H10901 · ' + new Date(attempt.submittedAt).toLocaleString(), '#/exam/1') +
+          '<section class="hsk-result-hero card"><div class="hsk-result-score">' + attempt.score + '<small>/ 200</small></div><h2>' + (attempt.score >= 120 ? 'Экзамен сдан' : 'Нужно повторить материал') + '</h2><p class="soft">' + attempt.correct + ' / 40 правильных ответов · ' + pct + '%</p><div class="hsk-result-bar"><span style="width:' + pct + '%"></span></div><div class="hsk-result-meta"><span>听力: ' + listening + '/20</span><span>阅读: ' + reading + '/20</span></div></section>' +
+          '<div class="hsk-review-head"><h2>Разбор ответов</h2><span>5 баллов за вопрос</span></div>' +
+          '<div class="hsk-review-list">' + exam.questions.map(function (q) { return questionCard(q, attempt, true); }).join('') + '</div>' +
+          '<button class="btn btn-primary btn-block" data-hsk-action="retake">Пройти экзамен заново</button>';
+      }
+      startTicker();
+      const answered = Object.keys(attempt.answers || {}).length;
+      return '<div class="hsk-run-top"><a class="btn btn-ghost" href="#/exam/1">← HSK 1</a><div class="hsk-run-title"><b>HSK 1 · H10901</b><span>模拟考试 · HSK 2.0</span></div><div class="hsk-timer"><small>⏱ Осталось</small><b id="hsk-time-left">' + timeText((attempt.deadline - Date.now()) / 1000) + '</b></div></div>' +
+        '<div class="hsk-run-progress"><span style="width:' + Math.round(answered / 40 * 100) + '%"></span></div><div class="hsk-run-count" id="hsk-run-count">' + answered + '/40 ответов заполнено</div>' +
+        '<section class="hsk-audio-panel card"><div><b>🎧 听力 · Listening</b><p class="soft">Оригинальная запись H10901. Путь аудиофайла: /assets/hsk/H10901.mp3</p></div><audio controls preload="metadata" src="' + htmlEscape(exam.audio.src) + '"></audio><small class="hsk-audio-status">Если плеер не загружается, MP3 ещё не размещён в production assets.</small></section>' +
+        '<div class="hsk-section-divider"><span>听力 · LISTENING</span><span>1–20</span></div>' +
+        exam.questions.filter(function (q) { return q.section === 'listening'; }).map(function (q) { return questionCard(q, attempt, false); }).join('') +
+        '<div class="hsk-section-divider"><span>阅读 · READING</span><span>21–40</span></div>' +
+        exam.questions.filter(function (q) { return q.section === 'reading'; }).map(function (q) { return questionCard(q, attempt, false); }).join('') +
+        '<section class="hsk-submit-panel card"><b>Готов завершить экзамен?</b><p class="soft">После отправки изменить ответы будет нельзя.</p><button class="btn btn-primary btn-lg btn-block" data-hsk-action="submit">Завершить экзамен · 提交试卷</button></section>';
+    }
+    const level = Number(route.arg || 0);
+    if (route.name === 'exam-detail' && route.arg.indexOf('1-') === 0) {
+      return header('HSK 1 · 模拟考试', 'HSK 2.0 · H10901', '#/exam/1') +
+        '<section class="hsk-exam-detail card"><div class="hsk-detail-icon">📝</div><div class="eyebrow">EXAM SAMPLE · H10901</div><h2>HSK 1 模拟考试 01</h2><div class="hsk-stats"><div><b>40</b><span>Вопросов</span></div><div><b>32 мин.</b><span>Время</span></div><div><b>200</b><span>Баллов</span></div></div><div class="hsk-detail-sections"><span>🎧 听力 · 20 вопросов · 15 min</span><span>📖 阅读 · 20 вопросов · 17 min</span></div><div class="notice blue hsk-notice"><span>ℹ️</span><div>Вопросы и ключи H10901 добавлены. Аудиофайл и оригинальные изображения страниц ещё нужно подключить к production assets.</div></div><button class="btn btn-primary btn-lg btn-block" data-hsk-action="start">开始考试 · Начать экзамен</button></section>';
+    }
+    if (level) {
+      const examLink = level === 1 ? '<a class="hsk-exam-card card" href="#/exam-detail/1-01"><div class="hsk-exam-number">01</div><div class="grow"><b>HSK 1 模拟考试 01</b><span>H10901 · 40 вопросов · 32 min</span><small>HSK 2.0 · Listening + Reading</small></div><span class="hsk-card-arrow">›</span></a>' : '';
+      return header('HSK ' + level + ' · Экзамены', 'Выберите пробный экзамен.', '#/exam') +
+        '<div class="hsk-level-summary card"><div><span class="eyebrow">HSK 2.0</span><h2>HSK ' + level + '</h2><p class="soft">' + (level === 1 ? '听力 · 阅读' : 'Экзамены будут добавлены после HSK 1') + '</p></div></div>' +
+        '<div class="hsk-exam-list">' + examLink + '<div class="hsk-empty-note">Новые экзамены будем добавлять постепенно из присланных PDF и аудио.</div></div>';
+    }
+    return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · EXAM PREPARATION</div><h1>HSK Exam Center</h1><p class="soft">Выбери уровень и открой список пробных экзаменов.</p></div><div class="hsk-head-mark">汉语水平考试</div></div>' +
+      '<div class="hsk-intro card"><div class="hsk-intro-badge">宝</div><div><b>Готов проверить свой китайский?</b><p class="soft">Первый экзамен HSK 1 уже добавлен в каталог.</p></div></div>' +
+      '<div class="hsk-level-grid">' + [1,2,3,4,5,6].map(function (n) { return '<a class="hsk-level-card card" href="#/exam/' + n + '"><div class="hsk-level-top"><span class="hsk-level-number">0' + n + '</span><span class="hsk-level-arrow">↗</span></div><h2>HSK ' + n + '</h2><span class="hsk-level-band">HSK 2.0</span><div class="hsk-level-meta"><span>📝 ' + (n === 1 ? '1 exam' : 'Coming soon') + '</span></div></a>'; }).join('') + '</div>';
+  }
+  document.addEventListener('click', function (event) {
+    const button = event.target.closest('[data-hsk-action]');
+    if (!button) return;
+    const action = button.dataset.hskAction;
+    if (action === 'start') {
+      const old = readAttempt();
+      if (old && !old.submittedAt && old.deadline > Date.now()) { location.hash = '#/exam-run/H10901'; return; }
+      saveAttempt({ examId: 'H10901', startedAt: Date.now(), deadline: Date.now() + 32 * 60 * 1000, answers: {}, submittedAt: null });
+      location.hash = '#/exam-run/H10901';
+    } else if (action === 'answer') {
+      const attempt = readAttempt();
+      if (!attempt || attempt.submittedAt || attempt.deadline <= Date.now()) return;
+      attempt.answers = attempt.answers || {};
+      attempt.answers[Number(button.dataset.question)] = button.dataset.answer;
+      saveAttempt(attempt);
+      const group = button.closest('.hsk-answer-options');
+      if (group) group.querySelectorAll('.hsk-answer-option').forEach(function (node) { node.classList.toggle('is-selected', node === button); });
+      const count = Object.keys(attempt.answers).length;
+      const progress = document.querySelector('.hsk-run-progress span');
+      if (progress) progress.style.width = Math.round(count / 40 * 100) + '%';
+      const label = document.getElementById('hsk-run-count');
+      if (label) label.textContent = count + '/40 ответов заполнено';
+    } else if (action === 'submit') {
+      if (window.confirm('Завершить экзамен? После отправки ответы нельзя изменить.')) finish(false);
+    } else if (action === 'retake') {
+      localStorage.removeItem(KEY);
+      location.hash = '#/exam-detail/1-01';
+    }
+  });
+  window.renderHskCenter = render;
+})();
