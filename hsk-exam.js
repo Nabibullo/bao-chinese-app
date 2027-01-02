@@ -52,10 +52,34 @@
       const left = Math.ceil((attempt.deadline - Date.now()) / 1000);
       const node = document.getElementById('hsk-time-left');
       if (node) node.textContent = timeText(left);
-      if (left <= 0) finish(true);
+      if (left <= 0) finish(true).catch(function (error) { showExamError(error); });
     }
     tick();
     ticker = setInterval(tick, 1000);
+  }
+  function showExamError(error) {
+    const message = error && (error.message || error.code) ? (error.message || error.code) : 'HSK_EXAM_ERROR';
+    const node = document.querySelector('.hsk-submit-panel');
+    if (node) {
+      let alert = node.querySelector('.hsk-runtime-error');
+      if (!alert) { alert = document.createElement('p'); alert.className = 'hsk-runtime-error'; node.appendChild(alert); }
+      alert.textContent = 'Не удалось завершить действие: ' + message + '. Проверьте интернет и попробуйте ещё раз.';
+    } else if (typeof window.toast === 'function') window.toast(message, 'error');
+    console.error('[HSK exam]', error);
+  }
+  function playChinese(text, button) {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      showExamError(new Error('CHINESE_TTS_NOT_SUPPORTED_ON_THIS_DEVICE'));
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(text || ''));
+    utterance.lang = 'zh-CN';
+    utterance.rate = 0.88;
+    utterance.onstart = function () { if (button) button.textContent = '🔊 正在播放'; };
+    utterance.onend = function () { if (button) button.textContent = '🔈 听一遍'; };
+    utterance.onerror = function (event) { if (button) button.textContent = '🔈 听一遍'; showExamError(new Error(event.error || 'CHINESE_TTS_FAILED')); };
+    window.speechSynthesis.speak(utterance);
   }
   function optionsFor(q, attempt, review) {
     const values = q.type === 'boolean' ? ['true', 'false'] : (q.options || []);
@@ -89,7 +113,8 @@
     if (q.optionText) extra += '<div class="hsk-visual-note">' + htmlEscape(q.optionText) + '</div>';
     return '<article class="hsk-question-card card" id="hsk-q-' + q.id + '">' +
       '<div class="hsk-question-top"><span>' + (q.section === 'listening' ? '听力' : '阅读') + ' · 第 ' + q.id + ' 题</span><span class="hsk-question-type">Part ' + q.part + '</span></div>' +
-      '<p class="hsk-question-prompt">' + htmlEscape(q.prompt) + '</p>' + extra +
+      '<p class="hsk-question-prompt">' + htmlEscape(q.prompt) + '</p>' +
+      (q.section === 'listening' && q.transcript && !review ? '<button type="button" class="btn btn-ghost hsk-play-question" data-hsk-action="play-audio" data-audio-text="' + htmlEscape(q.transcript) + '">🔈 听一遍 · Прослушать</button>' : '') + extra +
       optionsFor(q, attempt, review) +
       (review ? '<div class="hsk-answer-summary">你的答案：<b>' + htmlEscape(attempt.answers[q.id] || '—') + '</b> · 正确答案：<b>' + htmlEscape(q.correct) + '</b></div>' : '') +
       '</article>';
@@ -178,8 +203,10 @@
       if (progress) progress.style.width = Math.round(count / 40 * 100) + '%';
       const label = document.getElementById('hsk-run-count');
       if (label) label.textContent = count + '/40 ответов заполнено';
+    } else if (action === 'play-audio') {
+      playChinese(button.dataset.audioText || '', button);
     } else if (action === 'submit') {
-      if (window.confirm('Завершить экзамен? После отправки ответы нельзя изменить.')) finish(false);
+      if (window.confirm('Завершить экзамен? После отправки ответы нельзя изменить.')) finish(false).catch(showExamError);
     } else if (action === 'retake') {
       localStorage.removeItem(KEY);
       location.hash = '#/exam-detail/1-01';
