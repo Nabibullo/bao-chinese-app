@@ -29,8 +29,8 @@ jobs:
           node --check hsk-exam.js
           node --check bao.js
           node --check server.mjs
-      - name: Validate HSK 1 exam data
+      - name: Validate all HSK exam data files
         run: |
-          node --input-type=module -e "import fs from 'node:fs'; const exam=JSON.parse(fs.readFileSync('data/hsk/H10901.json','utf8')); const listening=exam.questions.filter(q=>q.section==='listening'); const reading=exam.questions.filter(q=>q.section==='reading'); if(exam.questions.length!==40 || listening.length!==20 || reading.length!==20) throw new Error('Expected 40 questions: 20 listening + 20 reading'); if(listening.some(q=>!q.transcript)) throw new Error('Listening question missing transcript'); if(new Set(exam.questions.map(q=>q.id)).size!==40) throw new Error('Question IDs are not unique'); console.log('HSK 1 validated: 40 questions, 20 listening transcripts, 20 reading questions.');"
+          node --input-type=module -e "import fs from 'node:fs'; import path from 'node:path'; const dir='data/hsk'; const files=fs.existsSync(dir)?fs.readdirSync(dir).filter(f=>/^H[0-9A-Z_-]+\\.json$/i.test(f)):[]; if(!files.length) throw new Error('No HSK exam data files found'); for(const file of files){ const exam=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8')); if(!exam.id || file!==exam.id+'.json') throw new Error(file+': exam id does not match filename'); if(!Array.isArray(exam.questions) || exam.questions.length!==exam.totalQuestions) throw new Error(file+': question count mismatch'); if(new Set(exam.questions.map(q=>q.id)).size!==exam.questions.length) throw new Error(file+': duplicate question IDs'); for(const q of exam.questions){ if(!q.id || !q.section || !q.type || !q.prompt || !q.correct) throw new Error(file+': incomplete question '+q.id); if(q.section==='listening' && !q.transcript) throw new Error(file+': listening question missing transcript '+q.id); } console.log(file+': '+exam.questions.length+' questions validated'); }"
 
 # Syntax and exam data validation runs on every HSK code change.
