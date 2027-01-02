@@ -21,7 +21,7 @@
   "audio": {
     "src": "",
     "status": "original_asset_pending",
-    "attribution": "Original H20901.mp3 supplied by the user; upload to app storage is pending."
+    "attribution": "Original H20901 MP3 is not yet available in the app assets."
   },
   "questions": [
     {
@@ -1064,7 +1064,7 @@
   "notes": [
     "Questions and answer keys transcribed from the supplied H20901 PDF.",
     "Listening transcript is taken from PDF pages 14–17.",
-    "Original audio file was supplied separately and must be hosted before the audio player can be enabled.",
+    "Original MP3 asset is pending; listening currently uses the printed transcript and device speech synthesis where supported.",
     "Score is calculated as 100 points for listening and 100 points for reading, proportionally by correct answers."
   ]
 }
