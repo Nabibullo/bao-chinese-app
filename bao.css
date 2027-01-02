@@ -796,3 +796,29 @@ form.panel-grid { background: #fffaf3; border: 1px dashed var(--line-strong); bo
 @media (max-width: 360px) {
   .hsk-level-grid { grid-template-columns: 1fr; }
 }
+
+
+/* HSK Exam Runner */
+.hsk-detail-sections{display:grid;gap:8px;margin:18px 0;text-align:left}
+.hsk-detail-sections span{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-size:13px;font-weight:700}
+.hsk-run-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 0 14px;background:var(--bg, #f7f3ee)}
+.hsk-run-title{display:grid;gap:3px;flex:1}.hsk-run-title b{font-size:14px}.hsk-run-title span,.hsk-timer small{font-size:11px;color:var(--ink-mute)}
+.hsk-timer{min-width:88px;text-align:center;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.hsk-timer b{display:block;font-size:21px;color:#6C151E;font-variant-numeric:tabular-nums}
+.hsk-run-progress,.hsk-result-bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden}.hsk-run-progress span,.hsk-result-bar span{display:block;height:100%;background:#6C151E;border-radius:99px;transition:width .2s}
+.hsk-run-count{font-size:12px;color:var(--ink-mute);text-align:right;margin:7px 0 16px}
+.hsk-audio-panel{padding:16px;margin-bottom:18px;display:grid;gap:12px}.hsk-audio-panel p{margin:5px 0}.hsk-audio-panel audio{width:100%;max-width:100%}.hsk-audio-status{color:var(--ink-mute);font-size:11px}
+.hsk-section-divider{display:flex;justify-content:space-between;align-items:center;margin:24px 0 12px;padding:10px 2px;border-bottom:2px solid #6C151E;color:#6C151E;font-size:12px;font-weight:900;letter-spacing:.08em}
+.hsk-question-card{padding:16px;margin:0 0 12px;scroll-margin-top:95px}.hsk-question-top{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--ink-mute);font-size:11px;font-weight:800}.hsk-question-type{padding:4px 8px;border-radius:7px;background:var(--surface,#f3eee8)}
+.hsk-question-prompt{font-size:15px;line-height:1.65;font-weight:700;margin:12px 0}
+.hsk-visual-note{padding:10px 12px;border-radius:10px;background:var(--surface,#f7f2ec);font-size:12px;line-height:1.5;color:var(--ink-mute);margin:8px 0}
+.hsk-visual-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}.hsk-visual-options span{font-size:11px;line-height:1.4;padding:9px;border:1px solid var(--line);border-radius:9px}.hsk-visual-options b{color:#6C151E;margin-right:5px}
+.hsk-answer-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}.hsk-answer-options.is-binary{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hsk-answer-option{display:flex;align-items:center;gap:9px;text-align:left;min-height:46px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.hsk-answer-option.is-selected{border-color:#6C151E;background:rgba(108,21,30,.07)}.hsk-option-key{display:grid;place-items:center;flex:0 0 26px;height:26px;border-radius:8px;background:var(--surface,#f1ece6);font-weight:900;color:#6C151E}
+.hsk-answer-option.is-correct{border-color:#23845b;background:rgba(35,132,91,.08)}.hsk-answer-option.is-wrong{border-color:#c14b4b;background:rgba(193,75,75,.08)}
+.hsk-submit-panel{margin:24px 0;padding:20px}.hsk-submit-panel p{margin:6px 0 14px}
+.hsk-result-hero{padding:26px;text-align:center;margin-bottom:22px}.hsk-result-score{font-size:56px;line-height:1.1;font-weight:900;color:#6C151E}.hsk-result-score small{font-size:17px;color:var(--ink-mute)}.hsk-result-hero h2{margin:10px 0 4px}.hsk-result-bar{margin:18px 0 12px}.hsk-result-meta{display:flex;justify-content:center;gap:24px;font-size:12px;font-weight:800}
+.hsk-review-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 12px}.hsk-review-head h2{font-size:18px}.hsk-review-head span{font-size:11px;color:var(--ink-mute)}.hsk-answer-summary{font-size:12px;color:var(--ink-mute);margin-top:10px}.hsk-answer-summary b{color:var(--ink)}
+.hsk-question-top .good{color:#23845b}.hsk-question-top .bad{color:#c14b4b}
+@media(max-width:600px){.hsk-run-top{gap:7px}.hsk-run-top>.btn{padding:8px;font-size:11px}.hsk-run-title b{font-size:12px}.hsk-run-title span{font-size:9px}.hsk-timer{min-width:72px;padding:6px}.hsk-timer b{font-size:18px}.hsk-answer-options{grid-template-columns:1fr}.hsk-visual-options{grid-template-columns:1fr}.hsk-review-head{align-items:flex-start;flex-direction:column}}
