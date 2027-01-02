@@ -110,7 +110,7 @@
     const done = Boolean(attempt.answers[q.id]);
     let extra = '';
     if (q.visual) extra += '<div class="hsk-visual-note">🖼️ ' + htmlEscape(q.visual) + '</div>';
-    if (q.page) { const pdfUrl = activeExamId === 'H20901' ? '/assets/H20901.pdf' : '/assets/H10901.pdf'; extra += '<details class="hsk-source-page"><summary>Открыть оригинальное изображение задания · стр. ' + Number(q.page) + '</summary><p class="hsk-visual-note">Оригинальная страница экзамена</p><a target="_blank" rel="noopener noreferrer" href="' + pdfUrl + '#page=' + Number(q.page) + '">Открыть оригинальный PDF · стр. ' + Number(q.page) + '</a></details>'; }
+    if (q.page) { const pdfUrl = activeExamId === 'H20901' ? 'https://admin.chinesetest.cn/userfiles/file/HSK/level2/H20901.pdf' : 'https://admin.chinesetest.cn/userfiles/file/HSK/level1/H10901.pdf'; extra += '<details class="hsk-source-page"><summary>Открыть оригинальное изображение задания · стр. ' + Number(q.page) + '</summary><p class="hsk-visual-note">Оригинальная страница экзамена. Откройте PDF отдельно, если встроенный просмотр недоступен.</p><a target="_blank" rel="noopener noreferrer" href="' + pdfUrl + '#page=' + Number(q.page) + '">Открыть оригинальный PDF · стр. ' + Number(q.page) + '</a></details>'; }
     if (q.visuals) extra += '<div class="hsk-visual-options">' + Object.keys(q.visuals).map(function (k) {
       return '<span><b>' + k + '</b> ' + htmlEscape(q.visuals[k]) + '</span>';
     }).join('') + '</div>';
