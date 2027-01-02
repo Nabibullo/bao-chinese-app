@@ -219,7 +219,7 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
   return {
     attemptId: saved.id, submittedAt: saved.submittedAt,
     examId: exam.id, correct, totalQuestions: exam.totalQuestions,
-    score, maxScore: exam.totalQuestions * exam.pointsPerQuestion,
+    score, maxScore: exam.id === 'H20901' ? 200 : exam.totalQuestions * exam.pointsPerQuestion,
     passed: score >= 120, review,
   };
 }, { auth: true });
