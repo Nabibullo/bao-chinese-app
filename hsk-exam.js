@@ -228,7 +228,9 @@
       return header('HSK · История экзаменов', 'Все отправленные попытки сохраняются в аккаунте.', '#/exam/1') +
         (rows.length ? '<div class="hsk-history-list">' + rows.map(function (row) {
           const date = new Date(row.submittedAt).toLocaleString();
-          return '<article class="hsk-history-row card"><div><b>HSK 1 · ' + htmlEscape(row.examId) + '</b><small>' + htmlEscape(date) + '</small></div><div class="hsk-history-score"><b>' + row.score + '/200</b><small>' + row.correct + '/40 · ' + (row.passed ? 'Сдан' : 'Не сдан') + '</small></div></article>';
+          const isHsk2 = String(row.examId).indexOf('H2') === 0;
+          const total = Number(row.totalQuestions) || (isHsk2 ? 60 : 40);
+          return '<article class="hsk-history-row card"><div><b>HSK ' + (isHsk2 ? '2' : '1') + ' · ' + htmlEscape(row.examId) + '</b><small>' + htmlEscape(date) + '</small></div><div class="hsk-history-score"><b>' + row.score + '/200</b><small>' + row.correct + '/' + total + ' · ' + (row.passed ? 'Сдан' : 'Не сдан') + '</small></div></article>';
         }).join('') + '</div>' : '<section class="card hsk-exam-detail"><h2>Пока нет завершённых экзаменов</h2><p class="soft">После первой отправки результат появится здесь.</p><a class="btn btn-primary" href="#/exam/1">Открыть HSK 1</a></section>');
     }
     if (isRun || isResult) {
@@ -272,7 +274,7 @@
         '<div class="hsk-exam-list">' + examLink + '<a class="btn btn-ghost" href="#/exam-history">История экзаменов · Exam history</a><div class="hsk-empty-note">Новые экзамены будем добавлять постепенно из присланных PDF и аудио.</div></div>';
     }
     return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · EXAM PREPARATION</div><h1>HSK Exam Center</h1><p class="soft">Выбери уровень и открой список пробных экзаменов.</p></div><div class="hsk-head-mark">汉语水平考试</div></div>' +
-      '<div class="hsk-intro card"><div class="hsk-intro-badge">宝</div><div><b>Готов проверить свой китайский?</b><p class="soft">Первый экзамен HSK 1 уже добавлен в каталог.</p></div></div>' +
+      '<div class="hsk-intro card"><div class="hsk-intro-badge">宝</div><div><b>Готов проверить свой китайский?</b><p class="soft">Пробные экзамены HSK 1 и HSK 2 уже доступны в каталоге.</p></div></div>' +
       '<div class="hsk-level-grid">' + [1,2,3,4,5,6].map(function (n) { return '<a class="hsk-level-card card" href="#/exam/' + n + '"><div class="hsk-level-top"><span class="hsk-level-number">0' + n + '</span><span class="hsk-level-arrow">↗</span></div><h2>HSK ' + n + '</h2><span class="hsk-level-band">HSK 2.0</span><div class="hsk-level-meta"><span>📝 ' + (n <= 2 ? '1 exam' : 'Coming soon') + '</span></div></a>'; }).join('') + '</div>';
   }
   document.addEventListener('click', function (event) {
