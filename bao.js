@@ -855,7 +855,7 @@ async function render(opts = {}) {
   let html = '';
   try {
     if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'cards', 'exam', 'exam-detail', 'exam-run', 'exam-result', 'exam-history', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
-    else if (r.name === 'exam' || r.name === 'exam-detail' || r.name === 'exam-run' || r.name === 'exam-result') html = await window.renderHskCenter(r);
+    else if (r.name === 'exam' || r.name === 'exam-detail' || r.name === 'exam-run' || r.name === 'exam-result' || r.name === 'exam-history') html = await window.renderHskCenter(r);
     else if (r.name === 'learn') html = await screenLearn(r.arg);
     else if (r.name === 'lesson') html = await screenLesson(r.arg);
     else if (r.name === 'vocab') html = await screenVocab();
