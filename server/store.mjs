@@ -367,6 +367,22 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user ON password_reset_tokens(user_id);
+CREATE TABLE IF NOT EXISTS hsk_exam_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  exam_id TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  correct_count INTEGER NOT NULL,
+  total_questions INTEGER NOT NULL,
+  started_at TEXT,
+  submitted_at TEXT NOT NULL,
+  duration_seconds INTEGER NOT NULL DEFAULT 0,
+  auto_submitted INTEGER NOT NULL DEFAULT 0,
+  answers_json TEXT NOT NULL,
+  review_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_hsk_exam_attempts_user ON hsk_exam_attempts(user_id, submitted_at DESC);
 CREATE TABLE IF NOT EXISTS password_reset_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email_hash TEXT NOT NULL,
@@ -397,6 +413,30 @@ for (const [column, ddl] of [
   ['duration_days', 'INTEGER'], ['premium_expires_at', 'TEXT'], ['grant_id', 'INTEGER'],
 ]) {
   if (!paymentRequestCols.includes(column)) db.exec(`ALTER TABLE payment_requests ADD COLUMN ${column} ${ddl}`);
+}
+
+export function saveHskExamAttempt(userId, attempt) {
+  const now = nowIso();
+  const info = db.prepare(`INSERT INTO hsk_exam_attempts
+    (user_id, exam_id, score, correct_count, total_questions, started_at, submitted_at, duration_seconds, auto_submitted, answers_json, review_json, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    userId, String(attempt.examId), Number(attempt.score), Number(attempt.correctCount),
+    Number(attempt.totalQuestions), attempt.startedAt || null, now,
+    Math.max(0, Number(attempt.durationSeconds) || 0), attempt.autoSubmitted ? 1 : 0,
+    JSON.stringify(attempt.answers || {}), JSON.stringify(attempt.review || []), now
+  );
+  return { id: Number(info.lastInsertRowid), submittedAt: now };
+}
+export function listHskExamAttempts(userId, limit = 50) {
+  const rows = db.prepare(`SELECT id, exam_id, score, correct_count, total_questions, started_at,
+    submitted_at, duration_seconds, auto_submitted FROM hsk_exam_attempts
+    WHERE user_id = ? ORDER BY submitted_at DESC, id DESC LIMIT ?`).all(userId, Math.max(1, Math.min(100, Number(limit) || 50)));
+  return rows.map((row) => ({
+    id: row.id, examId: row.exam_id, score: row.score, correct: row.correct_count,
+    totalQuestions: row.total_questions, startedAt: row.started_at, submittedAt: row.submitted_at,
+    durationSeconds: row.duration_seconds, autoSubmitted: Boolean(row.auto_submitted),
+    maxScore: row.total_questions * 5, passed: row.score >= 120,
+  }));
 }
 
 export function savePushSubscription(userId, subscription, timezone = 'Asia/Dushanbe', reminderTime = '20:00') {

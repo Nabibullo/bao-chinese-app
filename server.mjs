@@ -13,6 +13,7 @@ import {
   adminOverview, adminPayments, adminSubscriptions, adminPayouts, upsertPayout, adminUsers, adminVocabularyCounts, adminListLessons, setLessonAccess,
   normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode, getMembership, manualPaymentConfig,
   adminStudents, adminStudentDetail, adminActivatePremium, adminDeactivatePremium, adminSetPremiumExpiry, adminExtendSubscription,
+  saveHskExamAttempt, listHskExamAttempts,
   createPaymentRequest, listPaymentRequestsForUser, getPaymentRequest, adminPaymentRequests, paymentRequestCounts, adminReviewPaymentRequest,
   markPaymentRequestReceived, verifyPaymentRequest, activateManualPayment, rejectPaymentRequest, adminCreateManualPayment,
   adminGetLesson, adminCreateLesson, adminUpdateLesson, adminDeleteLesson, adminSetLessonWords, adminCreateVocabulary, adminDeleteVocabulary,
@@ -144,6 +145,52 @@ function route(method, pattern, handler, opts = {}) {
 }
 
 route('GET', '/api/health', async () => ({ ok: true, database: 'sqlite', time: nowIso(), freeMode: isFreeMode(), providers: providerRuntimeInfo(), email: { configured: mailerConfigured() } }));
+
+function readHskExam(examId) {
+  if (examId !== 'H10901') throw new HttpError(404, 'EXAM_NOT_FOUND');
+  const file = path.join(ROOT, 'data', 'hsk', examId + '.json');
+  if (!fs.existsSync(file)) throw new HttpError(404, 'EXAM_NOT_FOUND');
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+route('GET', '/api/exams/:examId', async (ctx) => {
+  const exam = readHskExam(ctx.params.examId);
+  return {
+    id: exam.id, title: exam.title, curriculum: exam.curriculum, level: exam.level,
+    totalQuestions: exam.totalQuestions, pointsPerQuestion: exam.pointsPerQuestion,
+    timerMinutes: exam.timerMinutes, sections: exam.sections, audio: exam.audio,
+    questions: exam.questions.map(({ correct, transcript, ...question }) => question),
+  };
+}, { auth: true });
+route('GET', '/api/exam-attempts', async (ctx) => ({
+  attempts: listHskExamAttempts(ctx.user.id, 50),
+}), { auth: true });
+
+route('POST', '/api/exams/:examId/submit', async (ctx) => {
+  const exam = readHskExam(ctx.params.examId);
+  const answers = ctx.body && ctx.body.answers && typeof ctx.body.answers === 'object' ? ctx.body.answers : {};
+  if (Object.keys(answers).length > exam.totalQuestions) throw new HttpError(400, 'INVALID_EXAM_ANSWERS');
+  const review = exam.questions.map((question) => ({
+    id: question.id,
+    answer: typeof answers[question.id] === 'string' ? answers[question.id] : '',
+    correct: question.correct,
+    isCorrect: typeof answers[question.id] === 'string' && answers[question.id] === question.correct,
+  }));
+  const correct = review.filter((item) => item.isCorrect).length;
+  const startedAt = Number(ctx.body?.startedAt) || Date.now();
+  const durationSeconds = Math.max(0, Math.min(24 * 60 * 60, Math.floor((Date.now() - startedAt) / 1000)));
+  const score = correct * exam.pointsPerQuestion;
+  const saved = saveHskExamAttempt(ctx.user.id, {
+    examId: exam.id, correctCount: correct, totalQuestions: exam.totalQuestions,
+    score, startedAt: new Date(startedAt).toISOString(), durationSeconds,
+    autoSubmitted: Boolean(ctx.body?.autoSubmitted), answers, review,
+  });
+  return {
+    attemptId: saved.id, submittedAt: saved.submittedAt,
+    examId: exam.id, correct, totalQuestions: exam.totalQuestions,
+    score, maxScore: exam.totalQuestions * exam.pointsPerQuestion,
+    passed: score >= 120, review,
+  };
+}, { auth: true });
 
 route('GET', '/api/auth/google/config', async () => ({
   clientId: String(process.env.GOOGLE_CLIENT_ID || '').trim(),

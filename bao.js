@@ -772,13 +772,14 @@ function shell(html, active) {
   const items = [
     { id: 'home', href: '#/home', ic: '📚', label: L('Омӯзиш', 'Обучение') },
     { id: 'vocab', href: '#/vocab', ic: '🀄', label: L('Луғат', 'Словарь') },
+    { id: 'exam', href: '#/exam', ic: '📝', label: 'HSK Exam' },
     { id: 'cards', href: '#/cards', ic: '🗂️', label: L('Кортҳо', 'Карточки') },
     { id: 'premium', href: '#/premium', ic: '✦', label: 'Premium' },
     { id: 'profile', href: '#/profile', ic: '👤', label: L('Профил', 'Профиль') },
   ];
   if (admin) items.push({ id: 'admin', href: '#/admin', ic: '📊', label: L('Админ', 'Админ') });
   const nav = items.map((it) => `<a class="nav-item ${active === it.id ? 'active' : ''}" href="${it.href}"><span class="ic">${it.ic}</span><span>${it.label}</span>${it.id === 'premium' && !m.premium && !m.freeMode ? `<span class="nav-badge">$6.50</span>` : ''}${it.id === 'premium' && m.freeMode && !admin ? `<span class="nav-badge">🎁</span>` : ''}</a>`).join('');
-  const bottomItems = admin ? items : items.slice(0, 5);
+  const bottomItems = admin ? items : items.slice(0, 6);
   const bottom = bottomItems.map((it) => `<a class="bn-item ${active === it.id ? 'active' : ''}" href="${it.href}"><span class="ic">${it.ic}</span><span>${it.label}</span></a>`).join('');
   const langBtns = `<button class="lang-btn ${state.lang === 'tg' ? 'active' : ''}" data-action="lang" data-lang="tg">Тоҷикӣ</button><button class="lang-btn ${state.lang === 'ru' ? 'active' : ''}" data-action="lang" data-lang="ru">Русский</button>`;
   const mobileLang = `<button class="lang-btn ${state.lang === 'tg' ? 'active' : ''}" data-action="lang" data-lang="tg">TJ</button><button class="lang-btn ${state.lang === 'ru' ? 'active' : ''}" data-action="lang" data-lang="ru">RU</button>`;
@@ -837,7 +838,7 @@ function routeParts() {
 }
 function routeName() {
   const n = routeParts().name;
-  return { learn: 'home', lesson: 'home', admin: 'admin', premium: 'premium', profile: 'profile', vocab: 'vocab', cards: 'cards', home: 'home' }[n] || 'home';
+  return { learn: 'home', lesson: 'home', admin: 'admin', premium: 'premium', profile: 'profile', vocab: 'vocab', cards: 'cards', exam: 'exam', 'exam-detail': 'exam', 'exam-run': 'exam', 'exam-result': 'exam', 'exam-history': 'exam', home: 'home' }[n] || 'home';
 }
 function navigate(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 async function render(opts = {}) {
@@ -853,7 +854,8 @@ async function render(opts = {}) {
   app.innerHTML = shell(loadingHTML(), routeName());
   let html = '';
   try {
-    if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'cards', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
+    if (r.name === 'home' || !['learn', 'lesson', 'vocab', 'cards', 'exam', 'exam-detail', 'exam-run', 'exam-result', 'exam-history', 'premium', 'profile', 'admin'].includes(r.name)) html = await screenHome();
+    else if (r.name === 'exam' || r.name === 'exam-detail' || r.name === 'exam-run' || r.name === 'exam-result' || r.name === 'exam-history') html = await window.renderHskCenter(r);
     else if (r.name === 'learn') html = await screenLearn(r.arg);
     else if (r.name === 'lesson') html = await screenLesson(r.arg);
     else if (r.name === 'vocab') html = await screenVocab();
@@ -870,6 +872,23 @@ async function render(opts = {}) {
   if (opts.keepScroll) window.scrollTo(0, window.scrollY); else window.scrollTo(0, 0);
 }
 
+/* ---------- HSK exam center ---------- */
+const HSK_EXAM_LEVELS = [
+  { level: 1, name: 'HSK 1', band: 'Beginner', questions: 40, duration: 40, sections: '听力 · 阅读' },
+  { level: 2, name: 'HSK 2', band: 'Beginner', questions: 60, duration: 55, sections: '听力 · 阅读' },
+  { level: 3, name: 'HSK 3', band: 'Intermediate', questions: 80, duration: 90, sections: '听力 · 阅读 · 书写' },
+  { level: 4, name: 'HSK 4', band: 'Intermediate', questions: 100, duration: 105, sections: '听力 · 阅读 · 书写' },
+  { level: 5, name: 'HSK 5', band: 'Advanced', questions: 100, duration: 125, sections: '听力 · 阅读 · 书写' },
+  { level: 6, name: 'HSK 6', band: 'Advanced', questions: 101, duration: 140, sections: '听力 · 阅读 · 书写' },
+];
+function screenExamCenter(route) {
+  const detail = route.name === 'exam-detail';
+  const level = Number(detail ? (route.arg.split('-')[0] || 1) : route.arg || 0);
+  const item = HSK_EXAM_LEVELS.find((x) => x.level === level);
+  if (detail && item) return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · HSK EXAM CENTER</div><h1>' + item.name + ' · 模拟考试</h1><p class="soft">' + L('Экзаменационный режим по структуре выбранного уровня.', 'Экзаменационный режим по структуре выбранного уровня.') + '</p></div><a class="btn btn-ghost" href="#/exam/' + level + '">← ' + L('Бозгашт', 'Назад') + '</a></div><section class="hsk-exam-detail card"><div class="hsk-detail-icon">📝</div><div class="eyebrow">SAMPLE EXAM · 01</div><h2>' + item.name + ' 模拟考试 01</h2><div class="hsk-stats"><div><b>' + item.questions + '</b><span>' + L('Вопросов', 'Вопросов') + '</span></div><div><b>' + item.duration + ' ' + L('мин.', 'мин.') + '</b><span>' + L('Время', 'Время') + '</span></div><div><b>' + item.sections.split(' · ').length + '</b><span>' + L('Разделов', 'Разделов') + '</span></div></div><div class="notice blue hsk-notice"><span>ℹ️</span><div>' + L('Интерфейс готовится. Вопросы и аудио появятся после импорта и проверки оригинальных материалов HSK.', 'Интерфейс готовится. Вопросы и аудио появятся после импорта и проверки оригинальных материалов HSK.') + '</div></div><button class="btn btn-primary btn-lg btn-block" disabled>开始考试 · ' + L('Скоро', 'Скоро') + '</button></section>';
+  if (item) return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · HSK EXAM CENTER</div><h1>' + item.name + ' · ' + L('Экзамены', 'Экзамены') + '</h1><p class="soft">' + L('Выберите пробный экзамен для подготовки.', 'Выберите пробный экзамен для подготовки.') + '</p></div><a class="btn btn-ghost" href="#/exam">← ' + L('Все уровни', 'Все уровни') + '</a></div><div class="hsk-level-summary card"><div><span class="eyebrow">' + item.band.toUpperCase() + '</span><h2>' + item.name + '</h2><p class="soft">' + item.sections + '</p></div><div class="hsk-summary-time"><b>' + item.duration + '</b><span>' + L('минут', 'минут') + '</span></div></div><div class="hsk-exam-list"><a class="hsk-exam-card card" href="#/exam-detail/' + level + '-01"><div class="hsk-exam-number">01</div><div class="grow"><b>' + item.name + ' 模拟考试 01</b><span>' + item.questions + ' ' + L('вопросов', 'вопросов') + ' · ' + item.duration + ' ' + L('минут', 'минут') + '</span><small>' + L('Образец · ожидает импорта заданий', 'Образец · ожидает импорта заданий') + '</small></div><span class="hsk-card-arrow">›</span></a><div class="hsk-empty-note">' + L('Новые варианты появятся здесь после проверки PDF, ответов и аудио.', 'Новые варианты появятся здесь после проверки PDF, ответов и аудио.') + '</div></div>';
+  return '<div class="page-head hsk-page-head"><div><div class="eyebrow">BAO CHINESE · EXAM PREPARATION</div><h1>HSK Exam Center</h1><p class="soft">' + L('Подготовка к HSK с пробными экзаменами в формате настоящего теста.', 'Подготовка к HSK с пробными экзаменами в формате настоящего теста.') + '</p></div><div class="hsk-head-mark">汉语水平考试</div></div><div class="hsk-intro card"><div class="hsk-intro-badge">宝</div><div><b>' + L('Готов проверить свой китайский?', 'Готов проверить свой китайский?') + '</b><p class="soft">' + L('Выбери уровень HSK, чтобы открыть список экзаменов.', 'Выбери уровень HSK, чтобы открыть список экзаменов.') + '</p></div></div><div class="hsk-level-grid">' + HSK_EXAM_LEVELS.map((x) => '<a class="hsk-level-card card" href="#/exam/' + x.level + '"><div class="hsk-level-top"><span class="hsk-level-number">' + String(x.level).padStart(2, '0') + '</span><span class="hsk-level-arrow">↗</span></div><h2>' + x.name + '</h2><span class="hsk-level-band">' + x.band + '</span><div class="hsk-level-meta"><span>⏱ ' + x.duration + ' ' + L('мин.', 'мин.') + '</span><span>📝 ' + x.questions + '</span></div></a>').join('') + '</div><div class="hsk-footnote">' + L('Материалы HSK 2.0 и HSK 3.0 будут храниться отдельно: их структуры нельзя смешивать.', 'Материалы HSK 2.0 и HSK 3.0 будут храниться отдельно: их структуры нельзя смешивать.') + '</div>';
+}
 /* ---------- flashcards ---------- */
 function flashcardKey() { return 'bao_flashcards_hard_' + String(state.me?.user?.id || 'guest'); }
 function loadFlashcardHard() { try { const a = JSON.parse(localStorage.getItem(flashcardKey()) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
