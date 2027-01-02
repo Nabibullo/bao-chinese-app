@@ -161,7 +161,7 @@ route('GET', '/api/exams/:examId', async (ctx) => {
     questions: exam.questions.map(({ correct, transcript, ...question }) => question),
   };
 }, { auth: true });
-route('GET', '/api/exams/history', async (ctx) => ({
+route('GET', '/api/exam-attempts', async (ctx) => ({
   attempts: listHskExamAttempts(ctx.user.id, 50),
 }), { auth: true });
 
