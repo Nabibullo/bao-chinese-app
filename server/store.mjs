@@ -1203,6 +1203,7 @@ export function getCurriculumOverview(user) {
           id: l.id, lessonNo: l.lesson_no, unitNo: l.unit_no, title: { tg: l.title_tg, ru: l.title_ru }, isPremium: Boolean(l.is_premium),
           locked, completed: Boolean(l.completed_at), inProgress: Boolean(l.draft_updated_at) && !l.completed_at, bestScore: l.best_score || 0,
           wordCount: db.prepare('SELECT COUNT(*) AS n FROM lesson_words WHERE lesson_id = ?').get(l.id).n,
+          wordIds: locked ? [] : db.prepare('SELECT vocabulary_id FROM lesson_words WHERE lesson_id = ? ORDER BY position').all(l.id).map((row) => row.vocabulary_id),
           firstWords: locked ? [] : db.prepare('SELECT v.hanzi, v.pinyin FROM lesson_words lw JOIN vocabulary v ON v.id = lw.vocabulary_id WHERE lw.lesson_id = ? ORDER BY lw.position LIMIT 3').all(l.id),
         };
       }),
