@@ -534,7 +534,7 @@
     const audio = q.section === 'listening' && q.transcript && !review
       ? '<button type="button" class="btn btn-ghost hsk-play-question" data-hsk-action="play-audio" data-audio-text="' + htmlEscape(q.transcript) + '">🔈 听一遍 · Прослушать текст</button>' : '';
     return '<article class="hsk-question-card card"><div class="hsk-question-top"><span>' + (q.section === 'listening' ? '听力' : q.section === 'reading' ? '阅读' : '书写') + ' · 第 ' + q.id + ' 题</span><span class="hsk-question-type">Part ' + q.part + '</span></div><p class="hsk-question-prompt">' + htmlEscape(q.prompt) + '</p>' + audio + body +
-      (review ? '<div class="hsk-answer-summary">你的答案：<b>' + htmlEscape(selected || '—') + '</b> · 正确答案：<b>' + htmlEscape(q.correct) + '</b></div>' : '') + '</article>';
+      (review ? '<div class="hsk-answer-summary">你的答案：<b>' + htmlEscape(selected || '—') + '</b> · ' + (q.manualReview ? '<b>Ожидает ручной проверки</b>' : '正确答案：<b>' + htmlEscape(q.correct) + '</b>') + '</div>' : '') + '</article>';
   }
   async function renderHsk5(route) {
     activeExamId = 'H51001';
