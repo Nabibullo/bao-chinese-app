@@ -1,0 +1,1593 @@
+{
+  "id": "H51001",
+  "title": "HSK 5 模拟考试 01",
+  "curriculum": "HSK 2.0",
+  "level": 5,
+  "totalQuestions": 100,
+  "pointsPerQuestion": 0,
+  "timerMinutes": 125,
+  "sections": {
+    "listening": {
+      "title": "听力",
+      "minutes": 30,
+      "questions": 45
+    },
+    "reading": {
+      "title": "阅读",
+      "minutes": 45,
+      "questions": 45
+    },
+    "writing": {
+      "title": "书写",
+      "minutes": 40,
+      "questions": 10
+    }
+  },
+  "audio": {
+    "src": "",
+    "status": "original_asset_connected",
+    "attribution": "Original H51001 MP3 hosted in Railway Bucket."
+  },
+  "questions": [
+    {
+      "id": 1,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "下雨了，出门时别忘了带伞。男：放心吧，忘不了。问：男的是什么意思？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 雨快停了;B 他会带伞的;C 他不出去了;D 他没有雨伞",
+      "page": 2
+    },
+    {
+      "id": 2,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "你最近每天晚上还去参加那个训练吗？女：哪里，我没坚持下来，早就不去了。问：女的主要是什么意思？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 没问题;B 已经放弃了;C 要早点儿去;D 不知道地址",
+      "page": 2
+    },
+    {
+      "id": 3,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "感谢您出席今天的宴会，希望今后我们能加强合作。男：谢谢你们的招待，相信我们的合作会更愉快。问：对话最可能发生在什么时候？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 宴会结束;B 庆祝生日;C 商业谈判;D 机场送行",
+      "page": 2
+    },
+    {
+      "id": 4,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "最近你怎么老在单位吃饭啊？女：我们家那位出差了，我一个人也懒得做。问：谁出差了？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 她爸爸;B 她妈妈;C 她丈夫;D 她孩子",
+      "page": 2
+    },
+    {
+      "id": 5,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "你不是说七点之前给我电话吗？男：对不起，飞机晚点了，降落时就已经七点半了。问：男的为什么没有给女的打电话？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 他忘了;B 他太忙了;C 手机没电了;D 飞机晚点了",
+      "page": 2
+    },
+    {
+      "id": 6,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "小姐，我们可以坐这儿吗？女：对不起，三号桌已经有人订了。问：对话最可能发生在什么地方？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 学校;B 饭店;C 商场;D 地铁",
+      "page": 2
+    },
+    {
+      "id": 7,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "今天已经三月十五号了，那个调研报告什么时候可以完成？男：下个月中旬应该可以。问：男的打算什么时候完成报告？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 3月初;B 3月15号;C 4月中旬;D 4月底",
+      "page": 2
+    },
+    {
+      "id": 8,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "大夫，这种手术大概需要多长时间？女：你别紧张，十分钟就好了。问：女的是什么语气？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 责备;B 安慰;C 询问;D 夸奖",
+      "page": 2
+    },
+    {
+      "id": 9,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "冬冬，都几点了！快去洗澡吧。男：等一会儿，动画片马上就完了。问：冬冬在做什么？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 洗澡;B 等车;C 看电视;D 洗衣服",
+      "page": 2
+    },
+    {
+      "id": 10,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "机会来之不易，你可要好好把握。女：我一定会努力的，谢谢您！我能做好。问：关于小刘，可以知道什么？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 十分自信;B 没有把握;C 刚参加工作;D 没得到那份工作",
+      "page": 2
+    },
+    {
+      "id": 11,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "公司的产品最近卖得很好。男：是啊，这次我们做了不少宣传，做了大量的广告。问：关于公司，可以知道什么？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 生意不好;B 是广告公司;C 做了很多宣传;D 要开发新产品",
+      "page": 3
+    },
+    {
+      "id": 12,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "今天是星期三吧？差点儿忘了今天下午还要开会。女：多亏你提醒，要不我也忘了。问：从对话中可以知道什么？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 下午要开会;B 今天不是星期三;C 女的在提醒男的;D 男的不知道要开会",
+      "page": 3
+    },
+    {
+      "id": 13,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "很多四川人都说这个饭店做的川菜最地道。男：怪不得每天生意这么好呢。问：这个饭店怎么样？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 顾客多;B 在四川;C 服务不好;D 菜的味道怪",
+      "page": 3
+    },
+    {
+      "id": 14,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "如果压力太大，往往不能发挥出正常的水平。女：是的，很多运动员就是因为压力太大而失掉了拿金牌的机会。问：女的主要是什么观点？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 机会很重要;B 压力不能太大;C 要争取拿金牌;D 人应该有点儿压力",
+      "page": 3
+    },
+    {
+      "id": 15,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "你们公司的小王呢？男：他早就辞职了，听说现在在银行上班。问：关于小王，可以知道什么？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 迟到了;B 退休了;C 换工作了;D 当演员了",
+      "page": 3
+    },
+    {
+      "id": 16,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "我以为你早该到了，怎么现在才到？女：因为大雾，航班取消了，我只好坐火车过来了。问：女的为什么来晚了？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 车坏了;B 没赶上火车;C 没买到机票;D 航班取消了",
+      "page": 3
+    },
+    {
+      "id": 17,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "今年流行短发，我想把头发剪短了。男：好的，我先帮您设计一下。问：男的最可能是做什么的？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 律师;B 医生;C 老师;D 理发师",
+      "page": 3
+    },
+    {
+      "id": 18,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "算了，我早饭不吃了。女：那怎么行？早饭不吃，营养跟不上，会影响健康的。问：女的认为男的应该怎么做？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 吃早饭;B 增加营养;C 锻炼身体;D 去医院检查",
+      "page": 3
+    },
+    {
+      "id": 19,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "你们的产品确实挺好的，只是价钱上能不能再便宜些？男：如果数量多的话，价格当然可以再商量。问：男的是什么意思？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 质量非常好;B 以后再说吧;C 价格可以再谈;D 现在没有产品",
+      "page": 3
+    },
+    {
+      "id": 20,
+      "section": "listening",
+      "part": 1,
+      "type": "choice",
+      "prompt": "你的失眠好些了么？女：还是睡不好，今天打算去看看中医，买些中药试试。问：关于女的，可以知道什么？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 是位大夫;B 身体很好;C 睡眠不好;D 不相信中医",
+      "page": 3
+    },
+    {
+      "id": 21,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "这儿的风景很漂亮，真后悔没带相机。男：用手机拍啊，你的手机不是能照相吗？女：能是能，但效果跟相机没法儿比。问：女的后悔什么？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 相机坏了;B 没带相机;C 忘记带手机了;D 手机不能照相",
+      "page": 4
+    },
+    {
+      "id": 22,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "你应聘的那家公司有消息了吗？女：上周参加了一个考试，说这周五还有一个考试。男：他们打算招几个人？女：就一个。问：根据对话，可以知道什么？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 只招聘一人;B 公司不招人;C 女的被录取了;D 女的不想去考试",
+      "page": 4
+    },
+    {
+      "id": 23,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "您好，您要办理什么业务？男：我要存一些钱。女：请您先在这儿取一个号。问：他们现在在哪里？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 银行;B 商店;C 电影院;D 博物馆",
+      "page": 4
+    },
+    {
+      "id": 24,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "坐出租车的时候，我把包儿忘在车上了。女：发票上有出租车公司的电话，你现在就打。问：男的要给谁打电话？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 司机;B 秘书;C 电视台;D 出租车公司",
+      "page": 4
+    },
+    {
+      "id": 25,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "你最近是不是常去打排球？女：这几天我路过操场，有两次看到你在那儿打排球。问：女的是怎么知道的？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 自己猜的;B 自己看见的;C 听别人说的;D 她也去打球了",
+      "page": 4
+    },
+    {
+      "id": 26,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "获得了今年的科技进步奖，您现在最想感谢谁？女：最想感谢的是我的家人。问：女的最想感谢谁？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 领导;B 家人;C 专家们;D 班主任",
+      "page": 5
+    },
+    {
+      "id": 27,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "我们十点之前可以到家吗？男：按照这个速度，应该没问题。问：男的正在做什么？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 登机;B 开车;C 修汽车;D 打扫房间",
+      "page": 5
+    },
+    {
+      "id": 28,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "和出版社合作的事儿，交给谁去办比较好？女：没有比刘洋更合适的人了，我了解她的能力。问：根据对话，可以知道什么？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 刘洋缺少勇气;B 资金比较紧张;C 女的很了解刘洋;D 他们在出版社工作",
+      "page": 5
+    },
+    {
+      "id": 29,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "不用送了，赶紧回去吧，家里还有别的客人呢。男：没关系，已经出来了。女：没想到，你还会做饭。问：关于男的，下列哪项正确？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 会做饭;B 没带现金;C 喜欢滑冰;D 是个工程师",
+      "page": 5
+    },
+    {
+      "id": 30,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "手术很成功，她恢复得很快，过两天，下周一二就可以出院了。问：他妻子什么时候可以出院？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 明天;B 下周一二;C 两周后;D 下个月",
+      "page": 5
+    },
+    {
+      "id": 31,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "女：杨老师，我明天要去北京参加一个会议，飞机上午十点到。问：女的来北京做什么？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 学习;B 开会;C 接人;D 参观游览",
+      "page": 5
+    },
+    {
+      "id": 32,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "北京今天最高气温只有五度，听说明天有大风，比今天还冷。问：明天天气怎么样？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 多云;B 会下雪;C 没有风;D 比今天冷",
+      "page": 5
+    },
+    {
+      "id": 33,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "小王买汽车了，现在每天开车上班。问：说话人是什么关系？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 夫妻;B 同事;C 经理和职工;D 老师和学生",
+      "page": 5
+    },
+    {
+      "id": 34,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "下周末咱公司去郊区玩。问：男的下周末要做什么？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 看病;B 送文件;C 去郊区玩;D 去国外出差",
+      "page": 5
+    },
+    {
+      "id": 35,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "张经理还在等着看这份文件呢，我现在给他送过去。问：这段对话最可能发生在什么地方？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 车上;B 餐厅;C 汽车站;D 办公室",
+      "page": 5
+    },
+    {
+      "id": 36,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "大学毕业以后，李丽和好朋友陈慧一起找了一套房子。问：李丽现在和谁住在一起？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 男朋友;B 她一个人住;C 一个好朋友;D 父亲和母亲",
+      "page": 5
+    },
+    {
+      "id": 37,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "李丽觉得不方便，想找个房子搬出去。问：李丽为什么要找房子？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 觉得不方便;B 房子价格太高;C 现在住的地方太远;D 想和丈夫住在一起",
+      "page": 5
+    },
+    {
+      "id": 38,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "她跑了很多地方，还是没有找到合适的房子。问：关于李丽，下列哪项正确？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 不想搬家;B 还在上大学;C 想买贵的房子;D 还没找到合适的房子",
+      "page": 5
+    },
+    {
+      "id": 39,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "母亲平时对孩子教育很严格。问：母亲平时对儿子怎么样？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 要求严格;B 十分疼爱;C 从不批评;D 经常表扬",
+      "page": 5
+    },
+    {
+      "id": 40,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "妈妈嗓子很疼，不能说话。问：关于那位母亲，可以知道什么？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 批评了儿子;B 嗓子不舒服;C 认为老师错了;D 看到了事情的经过",
+      "page": 5
+    },
+    {
+      "id": 41,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "妈妈只是睁大眼睛看着儿子。问：儿子感谢母亲，是因为母亲怎么样？",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 支持自己;B 教育得对;C 指出了错误;D 一直在听他说",
+      "page": 5
+    },
+    {
+      "id": 42,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "儿子说谢谢妈妈听他说了那么多。问：儿子感谢母亲，母亲是什么反应？",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 骄傲;B 愤怒;C 吃惊;D 满意",
+      "page": 5
+    },
+    {
+      "id": 43,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "提高乱扔垃圾罚金后，收效不大。问：提高罚金以后，结果怎么样？",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 很有效;B 作用不大;C 很多人反对;D 垃圾更多了",
+      "page": 5
+    },
+    {
+      "id": 44,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "把垃圾丢进电动垃圾桶后，会播出故事或笑话。问：可能会得到什么？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 一个笑话;B 一句谢谢;C 一个玩具;D 一份报纸",
+      "page": 5
+    },
+    {
+      "id": 45,
+      "section": "listening",
+      "part": 2,
+      "type": "choice",
+      "prompt": "这种电动垃圾桶大受欢迎，城市变得干净。问：关于这种垃圾桶，可以知道什么？",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 很受欢迎;B 很不干净;C 价值50元;D 每周换一次",
+      "page": 5
+    },
+    {
+      "id": 46,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "在沙滩排球场上，半躺在沙滩椅中，头顶着蓝天，脚下踩着软软的细沙，吹着海风，享受那份惬意。阳光下，球场两边各有两名 46 着太阳眼镜、晒得一身古铜色 47 的运动员在网前争夺。满身的沙子，还有满身的汗水，在蓝天白云的衬托下，阳光的照射下，动感而 48 活力。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 穿;B 带;C 挂;D 戴",
+      "page": 6
+    },
+    {
+      "id": 47,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "在沙滩排球场上，半躺在沙滩椅中，头顶着蓝天，脚下踩着软软的细沙，吹着海风，享受那份惬意。阳光下，球场两边各有两名 46 着太阳眼镜、晒得一身古铜色 47 的运动员在网前争夺。满身的沙子，还有满身的汗水，在蓝天白云的衬托下，阳光的照射下，动感而 48 活力。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 穿;B 带;C 挂;D 戴",
+      "page": 6
+    },
+    {
+      "id": 48,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "在沙滩排球场上，半躺在沙滩椅中，头顶着蓝天，脚下踩着软软的细沙，吹着海风，享受那份惬意。阳光下，球场两边各有两名 46 着太阳眼镜、晒得一身古铜色 47 的运动员在网前争夺。满身的沙子，还有满身的汗水，在蓝天白云的衬托下，阳光的照射下，动感而 48 活力。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 穿;B 带;C 挂;D 戴",
+      "page": 6
+    },
+    {
+      "id": 49,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "一个姑娘和一个小伙子结婚了，他们结婚以后的生活十分幸福。小伙子非常喜欢足球，每次电视中有足球比赛的时候，他连饭都不吃也要看。对此，年轻的妻子一点儿 49 也没有。一天，电视里又播放足球比赛，丈夫坐在电视机前一动也不动，妻子跟他说话他也 50 没有听到。年轻的妻子非常 51 ，她哭着回到自己的妈妈家，可是回到家的时候却发现家里只有爸爸一个人，也坐在电视机前看足球比赛。“ 52 ？”她很奇怪。“回她的妈妈家了。”父亲头也不回地说。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 办法;B 意思;C 方式;D 能力",
+      "page": 7
+    },
+    {
+      "id": 50,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "一个姑娘和一个小伙子结婚了，他们结婚以后的生活十分幸福。小伙子非常喜欢足球，每次电视中有足球比赛的时候，他连饭都不吃也要看。对此，年轻的妻子一点儿 49 也没有。一天，电视里又播放足球比赛，丈夫坐在电视机前一动也不动，妻子跟他说话他也 50 没有听到。年轻的妻子非常 51 ，她哭着回到自己的妈妈家，可是回到家的时候却发现家里只有爸爸一个人，也坐在电视机前看足球比赛。“ 52 ？”她很奇怪。“回她的妈妈家了。”父亲头也不回地说。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 办法;B 意思;C 方式;D 能力",
+      "page": 7
+    },
+    {
+      "id": 51,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "一个姑娘和一个小伙子结婚了，他们结婚以后的生活十分幸福。小伙子非常喜欢足球，每次电视中有足球比赛的时候，他连饭都不吃也要看。对此，年轻的妻子一点儿 49 也没有。一天，电视里又播放足球比赛，丈夫坐在电视机前一动也不动，妻子跟他说话他也 50 没有听到。年轻的妻子非常 51 ，她哭着回到自己的妈妈家，可是回到家的时候却发现家里只有爸爸一个人，也坐在电视机前看足球比赛。“ 52 ？”她很奇怪。“回她的妈妈家了。”父亲头也不回地说。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 办法;B 意思;C 方式;D 能力",
+      "page": 7
+    },
+    {
+      "id": 52,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "一个姑娘和一个小伙子结婚了，他们结婚以后的生活十分幸福。小伙子非常喜欢足球，每次电视中有足球比赛的时候，他连饭都不吃也要看。对此，年轻的妻子一点儿 49 也没有。一天，电视里又播放足球比赛，丈夫坐在电视机前一动也不动，妻子跟他说话他也 50 没有听到。年轻的妻子非常 51 ，她哭着回到自己的妈妈家，可是回到家的时候却发现家里只有爸爸一个人，也坐在电视机前看足球比赛。“ 52 ？”她很奇怪。“回她的妈妈家了。”父亲头也不回地说。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 办法;B 意思;C 方式;D 能力",
+      "page": 7
+    },
+    {
+      "id": 53,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "从前有一位老人叫愚公，他家门前有两座山，又高又大， 53 ，全家人出门都很不方便。一天，愚公把家里人叫到一起，说：“有山挡着，出门太困难了，我们把它搬走，好不好？”全家人都很 54 ，只有他的妻子没有信心。她说：“你已经快90了，怎么能搬山呢？而且山上的石头，要搬到哪里去呢？”愚公说：“可以扔到海里。”村里人看到愚公这么大年纪还在搬山，都很感动，也来帮助他们。有个叫智叟的老头儿看到了， 55 愚公太傻。愚公却说：“我死了还有儿子，儿子还有孙子，我们的人越来越多，山上的石头却越来越少，我们一定能 56 ！”",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 挡住了路;B 十分矛盾;C 因为无法推辞;D 犹豫了很长时间",
+      "page": 8
+    },
+    {
+      "id": 54,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "从前有一位老人叫愚公，他家门前有两座山，又高又大， 53 ，全家人出门都很不方便。一天，愚公把家里人叫到一起，说：“有山挡着，出门太困难了，我们把它搬走，好不好？”全家人都很 54 ，只有他的妻子没有信心。她说：“你已经快90了，怎么能搬山呢？而且山上的石头，要搬到哪里去呢？”愚公说：“可以扔到海里。”村里人看到愚公这么大年纪还在搬山，都很感动，也来帮助他们。有个叫智叟的老头儿看到了， 55 愚公太傻。愚公却说：“我死了还有儿子，儿子还有孙子，我们的人越来越多，山上的石头却越来越少，我们一定能 56 ！”",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 挡住了路;B 十分矛盾;C 因为无法推辞;D 犹豫了很长时间",
+      "page": 8
+    },
+    {
+      "id": 55,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "从前有一位老人叫愚公，他家门前有两座山，又高又大， 53 ，全家人出门都很不方便。一天，愚公把家里人叫到一起，说：“有山挡着，出门太困难了，我们把它搬走，好不好？”全家人都很 54 ，只有他的妻子没有信心。她说：“你已经快90了，怎么能搬山呢？而且山上的石头，要搬到哪里去呢？”愚公说：“可以扔到海里。”村里人看到愚公这么大年纪还在搬山，都很感动，也来帮助他们。有个叫智叟的老头儿看到了， 55 愚公太傻。愚公却说：“我死了还有儿子，儿子还有孙子，我们的人越来越多，山上的石头却越来越少，我们一定能 56 ！”",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 挡住了路;B 十分矛盾;C 因为无法推辞;D 犹豫了很长时间",
+      "page": 8
+    },
+    {
+      "id": 56,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "从前有一位老人叫愚公，他家门前有两座山，又高又大， 53 ，全家人出门都很不方便。一天，愚公把家里人叫到一起，说：“有山挡着，出门太困难了，我们把它搬走，好不好？”全家人都很 54 ，只有他的妻子没有信心。她说：“你已经快90了，怎么能搬山呢？而且山上的石头，要搬到哪里去呢？”愚公说：“可以扔到海里。”村里人看到愚公这么大年纪还在搬山，都很感动，也来帮助他们。有个叫智叟的老头儿看到了， 55 愚公太傻。愚公却说：“我死了还有儿子，儿子还有孙子，我们的人越来越多，山上的石头却越来越少，我们一定能 56 ！”",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 挡住了路;B 十分矛盾;C 因为无法推辞;D 犹豫了很长时间",
+      "page": 8
+    },
+    {
+      "id": 57,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "人的一生，就像乘坐一辆公交车。我们知道它有起点和终点，却无法预知沿途的经历。有的人行程长，有的人行程短。有的人很从容，可以 57 窗外的景色。有的人很窘迫，总处于拥挤之中。要想获得舒适与优雅， 58 。有的人很 59 ，一上车就有座。有的人很倒霉，即使全车的人都坐下了，他还站着。有时别处的座位不断空出来，唯独身边这个毫无动静。而当他下定决心走向别处，刚才那个座位的人却正好离开。有的人用了种种的方式，经历了长长的 60 ，终于可以坐下，但这时他已经到站了。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 旅游;B 追求;C 欣赏;D 想像",
+      "page": 9
+    },
+    {
+      "id": 58,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "人的一生，就像乘坐一辆公交车。我们知道它有起点和终点，却无法预知沿途的经历。有的人行程长，有的人行程短。有的人很从容，可以 57 窗外的景色。有的人很窘迫，总处于拥挤之中。要想获得舒适与优雅， 58 。有的人很 59 ，一上车就有座。有的人很倒霉，即使全车的人都坐下了，他还站着。有时别处的座位不断空出来，唯独身边这个毫无动静。而当他下定决心走向别处，刚才那个座位的人却正好离开。有的人用了种种的方式，经历了长长的 60 ，终于可以坐下，但这时他已经到站了。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 旅游;B 追求;C 欣赏;D 想像",
+      "page": 9
+    },
+    {
+      "id": 59,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "人的一生，就像乘坐一辆公交车。我们知道它有起点和终点，却无法预知沿途的经历。有的人行程长，有的人行程短。有的人很从容，可以 57 窗外的景色。有的人很窘迫，总处于拥挤之中。要想获得舒适与优雅， 58 。有的人很 59 ，一上车就有座。有的人很倒霉，即使全车的人都坐下了，他还站着。有时别处的座位不断空出来，唯独身边这个毫无动静。而当他下定决心走向别处，刚才那个座位的人却正好离开。有的人用了种种的方式，经历了长长的 60 ，终于可以坐下，但这时他已经到站了。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 旅游;B 追求;C 欣赏;D 想像",
+      "page": 9
+    },
+    {
+      "id": 60,
+      "section": "reading",
+      "part": 1,
+      "type": "choice",
+      "prompt": "人的一生，就像乘坐一辆公交车。我们知道它有起点和终点，却无法预知沿途的经历。有的人行程长，有的人行程短。有的人很从容，可以 57 窗外的景色。有的人很窘迫，总处于拥挤之中。要想获得舒适与优雅， 58 。有的人很 59 ，一上车就有座。有的人很倒霉，即使全车的人都坐下了，他还站着。有时别处的座位不断空出来，唯独身边这个毫无动静。而当他下定决心走向别处，刚才那个座位的人却正好离开。有的人用了种种的方式，经历了长长的 60 ，终于可以坐下，但这时他已经到站了。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 旅游;B 追求;C 欣赏;D 想像",
+      "page": 9
+    },
+    {
+      "id": 61,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "百货公司里有一台自动报体重的电子秤。一位胖女士责备道：“我最恨它了！”朋友问：“为什么？它大声说出你的体重了吗？”胖女士愤怒地说：“不！上次我刚一踩上去，它就大声说‘每次只限一人，每次只限一人’。”",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 电子秤被弄坏了;B 那位女士很乐观;C 那位女士不想减肥;D 电子秤是百货公司的",
+      "page": 8
+    },
+    {
+      "id": 62,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "要想提高睡眠质量，须注意入睡的时间。能取得较好睡眠质量的入睡时间是晚上9点到11点，中午12点到1点半，夜里两点到3点半。这时人体精力下降，反应减慢，情绪低下，利于人体进入甜美的梦乡。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 中午不适合睡眠;B 每天必须睡够8个小时;C 入睡时间影响睡眠质量;D 早睡觉有利于身体健康",
+      "page": 9
+    },
+    {
+      "id": 63,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "“老舍茶馆”分为三层，一共有2600多平方米。每一层都很大，环境也很优美。来到这里，人们可以喝到各种名茶，吃到各种北京传统风味小吃，同时，还可以欣赏到精彩的演出，主要包括京剧、相声等这些中国有名的传统艺术。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 人们很少在这儿看表演;B “老舍茶馆”是免费的;C 客人可以在这儿尝到小吃;D “老舍茶馆”的面积不大",
+      "page": 10
+    },
+    {
+      "id": 64,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "人们曾经把西红柿当做有毒的果子，直到18世纪，人们才知道它的食用价值。现在它是人们餐桌上的美味，生食、煮食都可以。它是世界上种植非常普遍的蔬菜，中国作为主要生产国之一也在不断扩大它的种植面积。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 西红柿吃法多样;B 过去西红柿是有毒的;C 西红柿的种植范围在缩减;D 18世纪前人们就开始食用西红柿",
+      "page": 11
+    },
+    {
+      "id": 65,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "筷子是中餐最主要的进餐用具，在使用上也有很多讲究。用餐过程中，如果说话，不要将筷子随便晃动，也不要用筷子敲打碗、盘子以及桌面，更不能用筷子指点他人，暂时离开时，要把筷子轻轻放在桌子上或餐盘边，不能插在饭碗里，而且尽量不要发出响声。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 使用筷子没太多讲究;B 说话时敲筷子不礼貌;C 筷子不能放在桌面上;D 用筷子敲碗可以表示高兴",
+      "page": 12
+    },
+    {
+      "id": 66,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "长期以来，鲨鱼一直被电影、电视和书籍描写为海洋中的可怕杀手，它凶猛、恐怖，威胁着海洋中一切生物的生命。科学家发现，地球上大约有370多种鲨鱼，大部分鲨鱼对人类有益无害。只有少数鲨鱼才会伤害人类。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 鲨鱼不会伤害人类;B 地球上有上千种鲨鱼;C 大部分鲨鱼对人类有害;D 鲨鱼没有人们想像的那么可怕",
+      "page": 13
+    },
+    {
+      "id": 67,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "哈尔滨冰灯驰名中外。这里大规模有组织地制作和展出冰灯始于1963年，人们利用简单模具自然冷冻了千余盏冰灯和数十个冰花，于元宵节在公园展出。1985年又以冰灯游园会为中心举办了冰雪节，以后每年的1月5日成为哈尔滨人特有的地方性传统节日。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 冰雪节5年举办一次;B 哈尔滨人很喜欢冰灯;C 冰雪节的历史有100多年;D 哈尔滨人在元旦举办冰雪节",
+      "page": 14
+    },
+    {
+      "id": 68,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "昨晚我请新找的女朋友去吃饭，吃到一半时突然发现忘了带钱包。因为实在不好意思，所以脸红了，说话也很慢：“我……”这时候她竟然理解错了，也红着脸说：“我也爱你。”",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 女朋友没脸红;B 女朋友很小气;C 他觉得自己运气好;D 女朋友误会他的意思了",
+      "page": 15
+    },
+    {
+      "id": 69,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "张华为《新华晚报》工作，他的工作得到了大家的肯定。老板决定给他放6个月的假，但张华没有接受。他说如果他不写文章了，报纸可能卖得不好，也可能不受影响。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 张华想辞职;B 张华想应聘编辑;C 同事们肯定了张华的工作;D 老板觉得张华的文章一般",
+      "page": 16
+    },
+    {
+      "id": 70,
+      "section": "reading",
+      "part": 2,
+      "type": "choice",
+      "prompt": "花木兰是中国古代的女英雄，以代替父亲参加军队并打败入侵敌人而闻名天下。她的故事经常出现在很多文艺作品中，电影、电视剧也多次重拍。有关她的介绍最早出现在北朝民歌《木兰辞》中。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 《木兰辞》是唐朝民歌;B 史书对花木兰没有记录;C 花木兰的故事被拍成了电影;D 花木兰和父亲一起参加了军队",
+      "page": 17
+    },
+    {
+      "id": 71,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "老师把一个大玻璃瓶子带到学校，瓶子里装着满满的石头、玻璃碎片和沙子。学生先从沙子开始装，最后发现没有足够空间装所有石头。后来先装大石头，再装沙子，所有东西都装进去了。老师说生活也是如此，不重要的事先占满时间，就无法装进更重要的事。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 都没完成;B 都装进去了;C 完成得很好;D 有一组没做完",
+      "page": 11
+    },
+    {
+      "id": 72,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "同上：正确的装法是先装大石头，再装沙子。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 小东西;B 大东西;C 轻的东西;D 软的东西",
+      "page": 11
+    },
+    {
+      "id": 73,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "同上：生活中应该先安排最重要的事情。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 多思考;B 先做小事;C 先做重要的事;D 多听别人的建议",
+      "page": 11
+    },
+    {
+      "id": 74,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "公司今年没挣到多少钱。经理先告诉工人可能有人要离开，后来宣布虽然公司困难，但不会丢掉任何人，只是没有奖金。最后又发了一个月奖金。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 发展得不错;B 挣的钱不多;C 要给工人发糖;D 要发两个月的奖金",
+      "page": 11
+    },
+    {
+      "id": 75,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "经理小时候买糖时，不同服务员加糖或减糖的方法一样，但人们更喜欢逐渐加糖的服务员。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 服务员给的重量不够;B 服务员一块儿一块儿地卖;C 服务员卖糖的方式都一样;D 不同的卖糖方法影响人的心情",
+      "page": 12
+    },
+    {
+      "id": 76,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "今年公司最终给工人发了一个月奖金。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 有人要离开;B 得不到奖金;C 都参加了会议;D 得到了一个月的奖金",
+      "page": 12
+    },
+    {
+      "id": 77,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "经理先让工人担心失去工作，最后宣布保留工作并发奖金，使工人安心和高兴。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 让工人都很难过;B 增加了公司的收入;C 使工人得到了安慰;D 使一部分人丢了工作",
+      "page": 12
+    },
+    {
+      "id": 78,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "穷人闻到巴依饭馆的饭菜香味，巴依向他要钱。阿凡提摇动装钱的口袋，让巴依听钱的声音，说账已经算清。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 想找他借钱;B 想请阿凡提吃饭;C 想请阿凡提去他家;D 想让阿凡提帮忙想办法",
+      "page": 12
+    },
+    {
+      "id": 79,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "巴依因为穷人闻了饭馆饭菜的香味而要他付钱。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 穷人把巴依的东西拿走了;B 穷人在巴依的饭馆儿吃饭了;C 穷人闻了巴依饭馆儿菜的香味;D 穷人听到了巴依口袋里钱的响声",
+      "page": 13
+    },
+    {
+      "id": 80,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "阿凡提陪穷人去巴依家，帮助他解决问题。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 去向巴依要钱;B 去给巴依饭钱;C 去巴依的饭馆儿吃饭;D 帮他解决和巴依的问题",
+      "page": 13
+    },
+    {
+      "id": 81,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "阿凡提让巴依听到钱袋子的声音，双方的账就算清了。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 穷人的问题解决了;B 阿凡提常替穷人付钱;C 巴依听到的不是钱的声音;D 阿凡提帮那个穷人付了钱",
+      "page": 13
+    },
+    {
+      "id": 82,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "男孩儿希望自己将来能送给弟弟一辆新车。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 能送弟弟新车;B 坐上保罗的新车;C 有送他新车的哥哥;D 和弟弟一起坐新车",
+      "page": 13
+    },
+    {
+      "id": 83,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "“兜风”在文中最可能是开车出去玩。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 回家;B 看朋友;C 买新车;D 开车出去玩",
+      "page": 14
+    },
+    {
+      "id": 84,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "男孩儿让保罗把车开到家门前，是想告诉弟弟将来会送他一辆车。",
+      "correct": "C",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 让保罗送他回家;B 告诉邻居他买了新车;C 告诉弟弟以后会送他车;D 让大家知道他坐了新车",
+      "page": 14
+    },
+    {
+      "id": 85,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "男孩儿的弟弟脚有问题，需要别人扶着走。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 保罗是男孩儿的哥哥;B 男孩儿送给弟弟一辆车;C 保罗送给男孩儿一辆车;D 男孩儿的弟弟脚有问题",
+      "page": 14
+    },
+    {
+      "id": 86,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "故事主要告诉我们给予比接受更幸福。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 应该关心别人;B “给”更让人幸福;C 保罗是一个好人;D 应该送给亲人礼物",
+      "page": 14
+    },
+    {
+      "id": 87,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "楼上新买了一架钢琴，休息时间弹琴影响了太太睡觉。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 楼上不安静;B 她喜欢听钢琴曲;C 她的精神不太好;D 她弹琴的时间很长",
+      "page": 15
+    },
+    {
+      "id": 88,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "作者上楼主要想请邻居在休息时间别弹琴。",
+      "correct": "D",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 批评楼上的主人;B 和主人谈我的爱好;C 和主人谈足球比赛;D 请主人休息时别弹琴",
+      "page": 15
+    },
+    {
+      "id": 89,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "“第一爱好是睡觉”表示作者想休息时。",
+      "correct": "B",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 当我下班的时候;B 当我要休息的时候;C 当我想听钢琴曲的时候;D 当我想看足球比赛的时候",
+      "page": 15
+    },
+    {
+      "id": 90,
+      "section": "reading",
+      "part": 3,
+      "type": "choice",
+      "prompt": "楼上的男主人听懂作者的意思，并答应休息时间不弹琴。",
+      "correct": "A",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "optionText": "A 很友好;B 很糊涂;C 很激动;D 很失望",
+      "page": 15
+    },
+    {
+      "id": 91,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：锻炼 健身房 去 他 偶尔 会",
+      "correct": "他偶尔会去健身房锻炼。",
+      "acceptedAnswers": [
+        "他偶尔会去健身房锻炼。",
+        "他会偶尔去健身房锻炼。",
+        "偶尔他会去健身房锻炼。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 92,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：一定 道歉的时候 态度诚恳 要",
+      "correct": "道歉的时候一定要态度诚恳。",
+      "acceptedAnswers": [
+        "道歉的时候一定要态度诚恳。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 93,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：节日 是 春节 一个 传统的",
+      "correct": "春节是一个传统的节日。",
+      "acceptedAnswers": [
+        "春节是一个传统的节日。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 94,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：北京 给 深刻的印象 他 留下了",
+      "correct": "北京给他留下了深刻的印象。",
+      "acceptedAnswers": [
+        "北京给他留下了深刻的印象。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 95,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：彩虹 雨后 常常能 看到",
+      "correct": "雨后常常能看到彩虹。",
+      "acceptedAnswers": [
+        "雨后常常能看到彩虹。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 96,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：他 日程 把 已经 安排好了",
+      "correct": "他已经把日程安排好了。",
+      "acceptedAnswers": [
+        "他已经把日程安排好了。",
+        "他把日程已经安排好了。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 97,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：总共 消费 您 198块钱",
+      "correct": "您总共消费198块钱。",
+      "acceptedAnswers": [
+        "您总共消费198块钱。",
+        "您消费总共198块钱。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 98,
+      "section": "writing",
+      "part": 1,
+      "type": "text",
+      "prompt": "请用下面的词语完成句子：意义 他的 有 很特殊的 这段经历",
+      "correct": "他的这段经历有很特殊的意义。",
+      "acceptedAnswers": [
+        "他的这段经历有很特殊的意义。"
+      ],
+      "page": 16
+    },
+    {
+      "id": 99,
+      "section": "writing",
+      "part": 2,
+      "type": "essay",
+      "prompt": "请结合下列词语（要全部使用），写一篇80字左右的短文：结账、干脆、感谢、临时、海鲜。",
+      "correct": "人工评分",
+      "manualReview": true,
+      "page": 17
+    },
+    {
+      "id": 100,
+      "section": "writing",
+      "part": 2,
+      "type": "essay",
+      "prompt": "请结合原卷第17页的图片写一篇80字左右的短文。请先查看原始PDF图片。",
+      "correct": "人工评分",
+      "manualReview": true,
+      "page": 17
+    }
+  ]
+}
