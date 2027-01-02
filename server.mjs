@@ -146,6 +146,40 @@ function route(method, pattern, handler, opts = {}) {
 
 route('GET', '/api/health', async () => ({ ok: true, database: 'sqlite', time: nowIso(), freeMode: isFreeMode(), providers: providerRuntimeInfo(), email: { configured: mailerConfigured() } }));
 
+function hskAudioPresignedUrl(key) {
+  const endpoint = process.env.BAO_AUDIO_ENDPOINT;
+  const bucket = process.env.BAO_AUDIO_BUCKET;
+  const region = process.env.BAO_AUDIO_REGION || 'auto';
+  const accessKey = process.env.BAO_AUDIO_ACCESS_KEY_ID;
+  const secretKey = process.env.BAO_AUDIO_SECRET_ACCESS_KEY;
+  if (!endpoint || !bucket || !accessKey || !secretKey) throw new HttpError(503, 'HSK_AUDIO_STORAGE_NOT_CONFIGURED');
+  const base = new URL(endpoint);
+  const host = base.host;
+  const encodedKey = String(key).split('/').map((part) => encodeURIComponent(part)).join('/');
+  const canonicalUri = '/' + encodeURIComponent(bucket) + '/' + encodedKey;
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const scope = dateStamp + '/' + region + '/s3/aws4_request';
+  const query = [
+    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+    ['X-Amz-Credential', accessKey + '/' + scope],
+    ['X-Amz-Date', amzDate],
+    ['X-Amz-Expires', '3600'],
+    ['X-Amz-SignedHeaders', 'host'],
+  ].map(([k, v]) => [encodeURIComponent(k), encodeURIComponent(v)]).sort((a, b) => a[0].localeCompare(b[0]));
+  const canonicalQuery = query.map(([k, v]) => k + '=' + v).join('&');
+  const canonicalRequest = ['GET', canonicalUri, canonicalQuery, 'host:' + host + '\n', 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, crypto.createHash('sha256').update(canonicalRequest).digest('hex')].join('\n');
+  const hmac = (keyBytes, value) => crypto.createHmac('sha256', keyBytes).update(value).digest();
+  const kDate = hmac(Buffer.from('AWS4' + secretKey), dateStamp);
+  const kRegion = hmac(kDate, region);
+  const kService = hmac(kRegion, 's3');
+  const kSigning = hmac(kService, 'aws4_request');
+  const signature = crypto.createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+  return base.origin + canonicalUri + '?' + canonicalQuery + '&X-Amz-Signature=' + signature;
+}
+
 function readHskExam(examId) {
   const id = String(examId || '');
   if (!/^H[0-9A-Z_-]{3,24}$/i.test(id)) throw new HttpError(404, 'EXAM_NOT_FOUND');
@@ -178,6 +212,10 @@ route('GET', '/api/exams', async () => {
     .filter(Boolean)
     .sort((a, b) => Number(a.level) - Number(b.level) || a.id.localeCompare(b.id));
   return { exams };
+});
+route('GET', '/api/hsk-audio/:examId', async (ctx) => {
+  if (ctx.params.examId !== 'H20901') throw new HttpError(404, 'AUDIO_NOT_FOUND');
+  return { url: hskAudioPresignedUrl('HSK 2/H20901.mp3'), expiresIn: 3600 };
 });
 route('GET', '/api/exams/:examId', async (ctx) => {
   const exam = readHskExam(ctx.params.examId);
