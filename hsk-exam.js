@@ -101,7 +101,7 @@
         const isCorrect = review && q.correct === value;
         const isWrong = review && isSelected && q.correct !== value;
         return '<button type="button" class="hsk-answer-option ' + (isSelected ? 'is-selected ' : '') + (isCorrect ? 'is-correct ' : '') + (isWrong ? 'is-wrong' : '') + '"' +
-          (review ? ' disabled' : ' data-hsk-action="answer" data-question="' + q.id + '" data-answer="' + htmlEscape(value) + '"') + '>' +
+          (review ? ' disabled' : (activeExamId === 'H20901' ? ' data-hsk2-action="answer" data-question="' + q.id + '" data-answer="' + htmlEscape(value) + '"' : ' data-hsk-action="answer" data-question="' + q.id + '" data-answer="' + htmlEscape(value) + '"')) + '>' +
           '<span class="hsk-option-key">' + (q.type === 'boolean' ? (value === 'true' ? '✓' : '✕') : htmlEscape(value)) + '</span>' +
           '<span>' + htmlEscape(label) + '</span></button>';
       }).join('') + '</div>';
