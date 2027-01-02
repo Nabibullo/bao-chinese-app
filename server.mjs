@@ -147,11 +147,38 @@ function route(method, pattern, handler, opts = {}) {
 route('GET', '/api/health', async () => ({ ok: true, database: 'sqlite', time: nowIso(), freeMode: isFreeMode(), providers: providerRuntimeInfo(), email: { configured: mailerConfigured() } }));
 
 function readHskExam(examId) {
-  if (examId !== 'H10901') throw new HttpError(404, 'EXAM_NOT_FOUND');
-  const file = path.join(ROOT, 'data', 'hsk', examId + '.json');
+  const id = String(examId || '');
+  if (!/^H[0-9A-Z_-]{3,24}$/i.test(id)) throw new HttpError(404, 'EXAM_NOT_FOUND');
+  const file = path.join(ROOT, 'data', 'hsk', id + '.json');
   if (!fs.existsSync(file)) throw new HttpError(404, 'EXAM_NOT_FOUND');
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  const exam = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!exam || exam.id !== id || !Array.isArray(exam.questions) || !exam.questions.length) {
+    throw new HttpError(500, 'EXAM_DATA_INVALID');
+  }
+  return exam;
 }
+route('GET', '/api/exams', async () => {
+  const directory = path.join(ROOT, 'data', 'hsk');
+  if (!fs.existsSync(directory)) return { exams: [] };
+  const exams = fs.readdirSync(directory)
+    .filter((name) => /^H[0-9A-Z_-]{3,24}\.json$/i.test(name))
+    .map((name) => {
+      try {
+        const exam = readHskExam(name.slice(0, -5));
+        return {
+          id: exam.id, title: exam.title, level: exam.level, curriculum: exam.curriculum,
+          totalQuestions: exam.totalQuestions, timerMinutes: exam.timerMinutes,
+          sections: exam.sections, pointsPerQuestion: exam.pointsPerQuestion,
+        };
+      } catch (error) {
+        console.error('[HSK catalog] Skipping invalid exam:', name, error.message);
+        return null;
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => Number(a.level) - Number(b.level) || a.id.localeCompare(b.id));
+  return { exams };
+});
 route('GET', '/api/exams/:examId', async (ctx) => {
   const exam = readHskExam(ctx.params.examId);
   return {
