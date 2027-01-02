@@ -214,8 +214,10 @@ route('GET', '/api/exams', async () => {
   return { exams };
 });
 route('GET', '/api/hsk-audio/:examId', async (ctx) => {
-  if (ctx.params.examId !== 'H20901') throw new HttpError(404, 'AUDIO_NOT_FOUND');
-  return { url: hskAudioPresignedUrl('HSK 2/H20901.mp3'), expiresIn: 3600 };
+  const audioKeys = { H20901: 'HSK 2/H20901.mp3', H41001: 'HSK 4/H41001.mp3' };
+  const key = audioKeys[ctx.params.examId];
+  if (!key) throw new HttpError(404, 'AUDIO_NOT_FOUND');
+  return { url: hskAudioPresignedUrl(key), expiresIn: 3600 };
 });
 route('GET', '/api/exams/:examId', async (ctx) => {
   const exam = readHskExam(ctx.params.examId);
@@ -249,7 +251,7 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
   const score = exam.id === 'H20901'
     ? Math.round((listeningReview.filter((item) => item.isCorrect).length / Math.max(1, listeningReview.length) +
         readingReview.filter((item) => item.isCorrect).length / Math.max(1, readingReview.length)) * 100)
-    : exam.id === 'H31001'
+    : (exam.id === 'H31001' || exam.id === 'H41001')
       ? Math.round((listeningReview.filter((item) => item.isCorrect).length / Math.max(1, listeningReview.length) +
           readingReview.filter((item) => item.isCorrect).length / Math.max(1, readingReview.length) +
           writingReview.filter((item) => item.isCorrect).length / Math.max(1, writingReview.length)) * 100)
@@ -262,7 +264,7 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
   return {
     attemptId: saved.id, submittedAt: saved.submittedAt,
     examId: exam.id, correct, totalQuestions: exam.totalQuestions,
-    score, maxScore: exam.id === 'H20901' ? 200 : exam.id === 'H31001' ? 300 : exam.totalQuestions * exam.pointsPerQuestion,
+    score, maxScore: exam.id === 'H20901' ? 200 : (exam.id === 'H31001' || exam.id === 'H41001') ? 300 : exam.totalQuestions * exam.pointsPerQuestion,
     passed: score >= 120, review,
   };
 }, { auth: true });
