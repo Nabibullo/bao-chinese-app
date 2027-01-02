@@ -13,6 +13,7 @@ import {
   adminOverview, adminPayments, adminSubscriptions, adminPayouts, upsertPayout, adminUsers, adminVocabularyCounts, adminListLessons, setLessonAccess,
   normalizeCurriculum, ensureNotification, OWNER_EMAIL, isOwner, PROOFS_DIR, isFreeMode, setFreeMode, getMembership, manualPaymentConfig,
   adminStudents, adminStudentDetail, adminActivatePremium, adminDeactivatePremium, adminSetPremiumExpiry, adminExtendSubscription,
+  saveHskExamAttempt, listHskExamAttempts,
   createPaymentRequest, listPaymentRequestsForUser, getPaymentRequest, adminPaymentRequests, paymentRequestCounts, adminReviewPaymentRequest,
   markPaymentRequestReceived, verifyPaymentRequest, activateManualPayment, rejectPaymentRequest, adminCreateManualPayment,
   adminGetLesson, adminCreateLesson, adminUpdateLesson, adminDeleteLesson, adminSetLessonWords, adminCreateVocabulary, adminDeleteVocabulary,
@@ -160,6 +161,10 @@ route('GET', '/api/exams/:examId', async (ctx) => {
     questions: exam.questions.map(({ correct, transcript, ...question }) => question),
   };
 }, { auth: true });
+route('GET', '/api/exams/history', async (ctx) => ({
+  attempts: listHskExamAttempts(ctx.user.id, 50),
+}), { auth: true });
+
 route('POST', '/api/exams/:examId/submit', async (ctx) => {
   const exam = readHskExam(ctx.params.examId);
   const answers = ctx.body && ctx.body.answers && typeof ctx.body.answers === 'object' ? ctx.body.answers : {};
@@ -171,14 +176,19 @@ route('POST', '/api/exams/:examId/submit', async (ctx) => {
     isCorrect: typeof answers[question.id] === 'string' && answers[question.id] === question.correct,
   }));
   const correct = review.filter((item) => item.isCorrect).length;
+  const startedAt = Number(ctx.body?.startedAt) || Date.now();
+  const durationSeconds = Math.max(0, Math.min(24 * 60 * 60, Math.floor((Date.now() - startedAt) / 1000)));
+  const score = correct * exam.pointsPerQuestion;
+  const saved = saveHskExamAttempt(ctx.user.id, {
+    examId: exam.id, correctCount: correct, totalQuestions: exam.totalQuestions,
+    score, startedAt: new Date(startedAt).toISOString(), durationSeconds,
+    autoSubmitted: Boolean(ctx.body?.autoSubmitted), answers, review,
+  });
   return {
-    examId: exam.id,
-    correct,
-    totalQuestions: exam.totalQuestions,
-    score: correct * exam.pointsPerQuestion,
-    maxScore: exam.totalQuestions * exam.pointsPerQuestion,
-    passed: correct * exam.pointsPerQuestion >= 120,
-    review,
+    attemptId: saved.id, submittedAt: saved.submittedAt,
+    examId: exam.id, correct, totalQuestions: exam.totalQuestions,
+    score, maxScore: exam.totalQuestions * exam.pointsPerQuestion,
+    passed: score >= 120, review,
   };
 }, { auth: true });
 
